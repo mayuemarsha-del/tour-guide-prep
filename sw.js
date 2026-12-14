@@ -1,6 +1,6 @@
 // 离线缓存：同源文件先走网络，失败时用缓存；Supabase 请求不缓存
-const CACHE = 'guide-b19f0bf566';
-const CORE = ['./', 'index.html', 'app.js?v=b19f0bf566', 'app.css?v=b19f0bf566', 'data.json?v=b19f0bf566', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
+const CACHE = 'guide-a6b3e82b28';
+const CORE = ['./', 'index.html', 'app.js?v=a6b3e82b28', 'app.css?v=a6b3e82b28', 'data.json?v=a6b3e82b28', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
 
 self.addEventListener('install', e => {

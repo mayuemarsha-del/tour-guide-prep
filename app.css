@@ -1,9 +1,9 @@
 /* 配色：朱红（宫墙）为主色，琉璃黄、松绿做柔和辅色；纸色背景，大留白 */
 :root{
-  --bg:#fbf8f4; --surface:#ffffff; --surface2:#f6f1eb; --fg:#2b2422; --muted:#7a6d68; --line:#ece3db;
-  --primary:#c8553d; --primary-ink:#ffffff; --primary-soft:#f8e5de; --primary-softer:#fcf1ec;
+  --bg:#f7faf9; --surface:#ffffff; --surface2:#eff5f3; --fg:#1f2a28; --muted:#6b7a77; --line:#e1eae7;
+  --primary:#2f9e8f; --primary-ink:#ffffff; --primary-soft:#dcf1ed; --primary-softer:#edf8f5;
   --gold:#d9952b; --gold-soft:#fbefd6; --green:#3d8b75; --green-soft:#e1f1eb;
-  --miss:#c93a32; --miss-soft:#fde3e0; --extra:#9a6a00; --extra-soft:#fff1c2;
+  --miss:#d4742c; --miss-soft:#fcead9; --extra:#9a6a00; --extra-soft:#fff1c2;
   --tbd-bg:#fff0b8; --tbd-fg:#6b5000;
   --shadow:0 1px 2px rgba(60,30,20,.04),0 4px 14px rgba(60,30,20,.05);
   --r:18px; --r-sm:12px;
@@ -13,17 +13,17 @@
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#171314; --surface:#221c1c; --surface2:#2a2322; --fg:#f3ebe6; --muted:#ab9d97; --line:#372e2c;
-  --primary:#e8775d; --primary-ink:#1d1312; --primary-soft:#40261f; --primary-softer:#2e1f1b;
+  --bg:#121716; --surface:#1a2120; --surface2:#212a28; --fg:#e8f0ee; --muted:#93a39f; --line:#2c3735;
+  --primary:#5cc6b6; --primary-ink:#0f1a18; --primary-soft:#1c3a35; --primary-softer:#172b28;
   --gold:#e8b25a; --gold-soft:#3b2f1a; --green:#6cc0a6; --green-soft:#1d332c;
-  --miss:#ff8a80; --miss-soft:#4a2320; --extra:#f3cd6a; --extra-soft:#3d3214;
+  --miss:#f0a060; --miss-soft:#43301c; --extra:#f3cd6a; --extra-soft:#3d3214;
   --tbd-bg:#4a3d12; --tbd-fg:#f6dc8a;
   --shadow:none; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#171314; --surface:#221c1c; --surface2:#2a2322; --fg:#f3ebe6; --muted:#ab9d97; --line:#372e2c;
-  --primary:#e8775d; --primary-ink:#1d1312; --primary-soft:#40261f; --primary-softer:#2e1f1b;
+  --bg:#121716; --surface:#1a2120; --surface2:#212a28; --fg:#e8f0ee; --muted:#93a39f; --line:#2c3735;
+  --primary:#5cc6b6; --primary-ink:#0f1a18; --primary-soft:#1c3a35; --primary-softer:#172b28;
   --gold:#e8b25a; --gold-soft:#3b2f1a; --green:#6cc0a6; --green-soft:#1d332c;
-  --miss:#ff8a80; --miss-soft:#4a2320; --extra:#f3cd6a; --extra-soft:#3d3214;
+  --miss:#f0a060; --miss-soft:#43301c; --extra:#f3cd6a; --extra-soft:#3d3214;
   --tbd-bg:#4a3d12; --tbd-fg:#f6dc8a;
   --shadow:none; color-scheme:dark}
 
@@ -256,7 +256,7 @@ audio{width:100%;height:44px;margin:8px 0 4px}
 .doc li{margin:4px 0}
 .doc li:has(> input[type=checkbox]){list-style:none;margin-left:-1.3em;display:flex;gap:8px;align-items:flex-start}
 .doc input[type=checkbox]{-webkit-appearance:none;appearance:none;width:44px;height:44px;margin:-9px -8px -9px -12px;flex:none;cursor:pointer;border-radius:12px;background:no-repeat center/24px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='6' fill='white' stroke='%23d8ccc3' stroke-width='2'/%3E%3C/svg%3E")}
-.doc input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='6' fill='%23c8553d' stroke='%23c8553d' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 8.8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.doc input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='6' fill='%232f9e8f' stroke='%232f9e8f' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 8.8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .doc input[type=checkbox]:not(:checked){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1.5' y='1.5' width='21' height='21' rx='6' fill='%23221c1c' stroke='%23574a47' stroke-width='2'/%3E%3C/svg%3E")}}
 .doc li.done{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .doc .tbl{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:var(--r-sm);-webkit-overflow-scrolling:touch}
