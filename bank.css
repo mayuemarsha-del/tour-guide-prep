@@ -1,0 +1,111 @@
+/* 笔试题库：颜色全部用 app.css 的变量，不另加色值 */
+.modes.bank-modes{margin-top:12px}
+.modes.bank-modes .mode:nth-child(1){background:var(--c-aqua);grid-column:1/-1;min-height:112px}
+.modes.bank-modes.two .mode:nth-child(1){background:var(--c-written);grid-column:auto;min-height:150px}
+.modes.bank-modes.two .mode:nth-child(2){background:var(--c-peach);grid-column:auto;min-height:150px}
+.bank-band{background:var(--c-aqua)}
+.bank-cap{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:15px;font-weight:600;color:var(--fg2);margin:18px 4px 8px}
+.bank-cap span{font-weight:400;color:var(--muted);font-size:13px}
+.bank-lock b{font-size:18px;font-family:var(--font-round)}
+.bank-lock .sub{margin:6px 0 14px}
+
+/* 每科进度 */
+.bank-prog{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bank-sub{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:var(--r);text-decoration:none;color:var(--fg);background:var(--surface2)}
+.bank-sub.s0{background:var(--c-interview)}
+.bank-sub.s1{background:var(--c-english)}
+.bank-sub.s2{background:var(--c-written)}
+.bank-sub.s3{background:var(--c-peach)}
+.bank-sub .nm{font-size:14px;color:var(--fg2);line-height:1.35}
+.bank-sub b{font-family:var(--font-round);font-size:28px;font-weight:800;line-height:1.2}
+.bank-sub .meta{font-size:13px;color:var(--fg2)}
+.bar{display:block;height:6px;border-radius:3px;background:var(--on-color-line);overflow:hidden;margin-top:6px}
+.bar > i{display:block;height:100%;border-radius:3px;background:var(--fg)}
+.bank-run{background:var(--surface2);margin:0 0 12px}
+.bank-run > i{background:var(--accent)}
+
+/* 成绩列表 */
+.bank-hist{padding:4px 16px}
+.bank-hist .hrow{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;text-decoration:none;color:var(--fg);border-bottom:.5px solid var(--line)}
+.bank-hist .hrow:last-child{border-bottom:0}
+.bank-hist .hrow b{font-weight:600}
+.bank-hist .sc{color:var(--muted);font-size:15px;white-space:nowrap}
+.bank-hist .sc b{font-family:var(--font-round);font-size:20px;color:var(--fg)}
+
+/* 筛选 */
+.bank-filter{padding:14px 16px}
+.bank-f{display:flex;align-items:center;gap:10px;margin:0 0 8px;min-width:0}
+.bank-f .lb{flex:none;width:34px;font-size:14px;color:var(--muted)}
+.bank-f .chips{flex:1;min-width:0}
+.bank-f .chips.scroll{margin:0;padding:2px 2px 4px}
+.bank-f .chip{min-height:40px;padding:0 13px;font-size:15px}
+
+/* 做题 */
+.bank-top{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted);margin:0 0 4px}
+.bank-meta{gap:6px 0;margin-bottom:4px}
+.bank-meta .tag{font-size:14px}
+.bank-meta .tag.t-判断,.bank-meta .tag.t-单选,.bank-meta .tag.t-多选{color:var(--fg);font-weight:600}
+.flag{font-size:13px;font-weight:600;border-radius:6px;padding:1px 7px;margin-left:8px;white-space:nowrap}
+.flag.old{background:var(--c-peach);color:var(--c-peach-ink)}
+.bank-q .stem{font-size:18px;line-height:1.65;margin:8px 0 14px;overflow-wrap:anywhere}
+.bank-opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;align-items:flex-start;gap:12px;text-align:left;width:100%;min-height:52px;padding:12px 14px;border-radius:var(--r-sm);border:0;background:var(--surface2);font-size:17px;line-height:1.5;cursor:pointer;color:var(--fg)}
+.opt .lt{flex:none;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--surface);font-size:15px;font-weight:700;box-shadow:var(--shadow)}
+.opt .tx{flex:1;min-width:0;overflow-wrap:anywhere;padding-top:1px}
+.opt.on{box-shadow:inset 0 0 0 2px var(--fg)}
+.opt.on .lt{background:var(--fg);color:var(--bg);box-shadow:none}
+.opt.right{background:var(--c-english);box-shadow:none}
+.opt.right .lt{background:var(--c-english-ink);color:var(--surface);box-shadow:none}
+.opt.wrong{background:var(--miss-soft);box-shadow:none}
+.opt.wrong .lt{background:var(--miss);color:var(--surface);box-shadow:none}
+.opt[disabled]{cursor:default;opacity:1}
+.bank-fb .verdict,.bank-wrong .verdict{margin:14px 0 0;font-weight:700;font-size:17px}
+.verdict.ok{color:var(--c-english-ink)}
+.verdict.no{color:var(--miss)}
+.bank-fb .ans{background:var(--surface2);border-radius:var(--r-sm);padding:12px 14px;margin-top:10px;white-space:pre-wrap}
+.expl,.note{font-size:15px;line-height:1.65;background:var(--surface2);border-radius:var(--r-sm);padding:10px 12px;margin-top:10px;overflow-wrap:anywhere;color:var(--fg2)}
+.expl b,.note b{color:var(--fg)}
+.note.old{background:var(--accent-soft)}
+
+/* 整卷 */
+.bank-exam-top{position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:5;display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:8px 8px 8px 16px;margin:0 0 12px;font-size:15px;color:var(--muted)}
+.bank-exam-top .clock{font-family:var(--font-round);font-size:22px;color:var(--fg);min-width:64px}
+.bank-exam-top .clock.low{background:var(--accent);border-radius:8px;padding:0 6px;min-width:0}
+.bank-pager{margin-top:4px}
+.bank-pager .sub{flex:none}
+.bank-nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;max-height:55vh;overflow:auto;padding:2px}
+.bank-nav button{min-height:44px;border:0;border-radius:10px;background:var(--surface2);font-size:15px;color:var(--fg2);cursor:pointer}
+.bank-nav button.done{background:var(--fg);color:var(--bg)}
+.bank-nav button.cur{box-shadow:inset 0 0 0 2px var(--accent-strong)}
+
+/* 成绩页 */
+.bank-score{background:var(--accent);box-shadow:none;color:var(--accent-ink)}
+.bank-score .sub{color:var(--hero-sub)}
+.bank-score .big{margin:6px 0}
+.bank-score .big b{font-family:var(--font-round);font-size:52px;font-weight:800;line-height:1.1}
+.bank-score .big span{font-size:18px;font-weight:600}
+.bank-tbl .trow{display:flex;align-items:center;gap:10px;min-height:40px}
+.bank-tbl .nm{width:92px;flex:none;font-size:15px;white-space:nowrap}
+.bank-tbl .bar{flex:1;margin:0;background:var(--surface2)}
+.bank-tbl .bar > i{background:var(--accent-strong)}
+.bank-tbl .v{width:56px;text-align:right;font-size:14px;color:var(--muted)}
+.bank-tbl b{width:44px;text-align:right;font-size:15px}
+.bank-wrong .btn{margin-bottom:8px}
+.wq{border-top:.5px solid var(--line);padding:4px 0}
+.wq summary{display:flex;gap:8px;min-height:44px;align-items:flex-start;padding:10px 0;cursor:pointer;list-style:none;font-size:16px;line-height:1.5}
+.wq summary::-webkit-details-marker{display:none}
+.wq .no{color:var(--muted);flex:none}
+.wq .wbody{padding:0 0 12px 24px}
+.wq .verdict{font-size:15px;margin-top:8px}
+
+/* 题库和数字卡两个入口并排 */
+.modes.bank-modes.two-entry .mode:nth-child(1){grid-column:auto;min-height:150px}
+.modes.bank-modes.two-entry .mode:only-child{grid-column:1/-1;min-height:112px}
+.modes.bank-modes.two-entry .mode:nth-child(2){background:var(--c-interview)}
+
+/* 法规数字卡 */
+.num-card .q{font-size:19px}
+.num-ans{margin-top:12px}
+.num-a{font-family:var(--font-round);font-size:22px;font-weight:700;line-height:1.45;margin:2px 0 8px;overflow-wrap:anywhere}
+.num-k{font-size:15px;color:var(--fg2);margin-top:4px}
+.num-k b{color:var(--fg)}

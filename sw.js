@@ -1,10 +1,10 @@
 // 离线缓存：同源文件先走网络，失败时用缓存；Supabase 请求不缓存
-const CACHE = 'guide-a6b3e82b28';
-const CORE = ['./', 'index.html', 'app.js?v=a6b3e82b28', 'app.css?v=a6b3e82b28', 'data.json?v=a6b3e82b28', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
+const CACHE = 'guide-1fdb02870c';
+const CORE = ['./', 'index.html', 'app.js?v=1fdb02870c', 'app.css?v=1fdb02870c', 'mindmap.js?v=1fdb02870c', 'mindmap.css?v=1fdb02870c', 'interview.js?v=1fdb02870c', 'interview.css?v=1fdb02870c', 'bank.js?v=1fdb02870c', 'bank.css?v=1fdb02870c', 'data.json?v=1fdb02870c', 'dict.json?v=1fdb02870c', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => c.add(CDN).catch(() => {}))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all([c.add(CDN).catch(() => {}), c.add('bank.enc?v=1fdb02870c').catch(() => {})]))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

@@ -1,0 +1,176 @@
+/* 模拟面试、口译听说、检查点、我的录音：颜色全部用 app.css :root 里的变量 */
+
+/* ---------- 练习页入口 ---------- */
+.iv-entries{display:grid;gap:10px;margin:12px 0 0}
+.iv-entry{margin:0;box-shadow:none}
+.iv-entry .ic{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);background:var(--surface);color:var(--fg)}
+.iv-entry .ic svg{width:24px;height:24px}
+.iv-e1{background:var(--c-interview)}
+.iv-e2{background:var(--c-written)}
+.iv-e3{background:var(--c-english)}
+.iv-entry .sub{color:var(--fg2)}
+
+/* ---------- 模拟面试：流程说明 ---------- */
+.iv-flow ol{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:10px}
+.iv-flow li{display:flex;flex-direction:column;padding-left:38px;position:relative;counter-increment:s}
+.iv-flow li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.iv-flow li span{color:var(--muted);font-size:15px;line-height:1.5}
+.iv-weights{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.iv-weights span{font-size:15px;padding:4px 10px;border-radius:999px;background:var(--surface2);color:var(--fg2)}
+.iv-weights b{margin-left:4px;color:var(--fg)}
+.iv-etq{background:var(--c-peach);box-shadow:none}
+.iv-etq h2,.iv-etq p{color:var(--c-peach-ink)}
+.iv-etq p{margin:6px 0;font-size:16px;line-height:1.6}
+.iv-etq i{font-family:var(--en);font-style:normal;color:var(--fg)}
+.iv-etq .sub{color:var(--c-peach-ink);opacity:.85}
+.iv-start{min-height:56px;font-size:18px;margin-top:6px}
+
+/* ---------- 模拟面试：答题 ---------- */
+.iv-bar{position:sticky;top:0;z-index:5;margin:-8px -16px 10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 10px;background:var(--bg);border-bottom:.5px solid var(--line)}
+.iv-bar-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.iv-bar-top b{font-family:var(--font-round);font-size:20px}
+.iv-left{font-family:var(--font-round);font-size:22px;font-weight:700;padding:2px 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
+.iv-left.warn{background:var(--c-peach);color:var(--c-peach-ink)}
+.iv-steps{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:10px}
+.iv-steps i{height:6px;border-radius:3px;background:var(--surface2)}
+.iv-steps i.done{background:var(--fg)}
+.iv-steps i.on{background:var(--accent-strong)}
+.iv-qhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:6px 2px 10px}
+.iv-cat{font-weight:700;font-size:15px;padding:4px 12px;border-radius:999px}
+.iv-c-tour{background:var(--c-interview);color:var(--c-interview-ink)}
+.iv-c-zh2en,.iv-c-en2zh{background:var(--c-english);color:var(--c-english-ink)}
+.iv-c-qa{background:var(--c-written);color:var(--c-written-ink)}
+.iv-qtime.warn{color:var(--warn);font-weight:600}
+.iv-q .hidden-q{min-height:110px}
+.iv-sight{font-family:var(--font-round);font-size:26px;margin:2px 0 8px}
+.iv-ticket{font-size:16px;line-height:1.75;margin:0 0 10px;padding:12px 14px;background:var(--surface2);border-radius:var(--r-sm)}
+.iv-tip{font-size:15px;line-height:1.5;padding:10px 12px;margin:0 0 12px;border-radius:var(--r-sm);background:var(--c-peach);color:var(--c-peach-ink)}
+.iv-tip b{margin-right:8px}
+.iv-recrow{display:flex;justify-content:center;margin:16px 0 4px}
+.iv-recbtn{min-width:200px;min-height:56px;font-size:18px}
+.iv-q audio,.iv-rbody audio,.iv-col audio,.iv-au audio{width:100%;margin-top:8px}
+.iv-next{min-height:54px;font-size:17px;margin:4px 0 8px}
+.iv-end{display:flex;justify-content:center;margin-top:6px}
+.iv-end .confirm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface2)}
+
+/* ---------- 模拟面试：结果 ---------- */
+.iv-rq{padding:0;overflow:hidden}
+.iv-rq summary{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;list-style:none;min-height:60px}
+.iv-rq summary::-webkit-details-marker{display:none}
+.iv-rq summary .grow{display:flex;flex-direction:column;min-width:0}
+.iv-rq summary .grow .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iv-rn{flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.iv-rq[open] .iv-rn{background:var(--accent);color:var(--accent-ink)}
+.iv-rd{font-family:var(--font-round);font-weight:600;font-size:15px}
+.iv-rd.no{color:var(--faint)}
+.iv-rbody{padding:0 16px 16px}
+.iv-lab{margin:12px 0 4px;font-weight:600}
+.iv-rbody .zh{font-size:16px;line-height:1.7;margin:4px 0}
+.iv-secs{display:grid;gap:10px}
+.iv-sec-h{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.iv-sec .kw{margin-top:4px}
+.kw .iv-miss{background:var(--surface2);color:var(--muted);text-decoration:line-through;text-decoration-color:var(--warn)}
+.kw .iv-plain{background:var(--surface2);color:var(--fg2)}
+.iv-pts{margin-top:8px}
+.iv-missline{margin-top:8px;font-size:15px;color:var(--fg2);padding:8px 10px;border-radius:var(--r-sm);background:var(--c-peach)}
+.iv-missline b{color:var(--c-peach-ink)}
+.iv-missline.ok{background:var(--c-english);color:var(--c-english-ink)}
+.iv-more{margin-top:10px}
+.iv-more summary{cursor:pointer;font-weight:600;font-size:15px;min-height:44px;display:flex;align-items:center}
+.iv-score-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.iv-total b{font-family:var(--font-round);font-size:40px;line-height:1;font-weight:800}
+.iv-total small{color:var(--muted);font-size:15px}
+.iv-sl{padding:10px 0;border-top:.5px solid var(--line)}
+.iv-sl-h{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:600}
+.iv-sl-h small{font-weight:500;color:var(--muted);font-size:15px}
+.iv-val{font-family:var(--font-round);font-size:20px}
+.iv-sl input[type=range]{width:100%;height:32px;accent-color:var(--fg);margin:2px 0 0}
+.iv-sl-hint{font-size:15px;color:var(--muted);line-height:1.4}
+.iv-score .btn.block{margin-top:12px;min-height:52px}
+
+/* 趋势 */
+.iv-chart{width:100%;height:auto;display:block}
+.iv-chart line.g{stroke:var(--line);stroke-width:1}
+.iv-chart line.g60{stroke:var(--ring);stroke-width:1;stroke-dasharray:4 4}
+.iv-chart text{fill:var(--muted);font-size:11px;font-family:var(--font)}
+.iv-chart text.lbl{fill:var(--fg);font-weight:700;font-size:13px}
+.iv-chart .ln{fill:none;stroke:var(--fg);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.iv-chart .pt{fill:var(--surface);stroke:var(--fg);stroke-width:1.6}
+.iv-chart .last{fill:var(--accent);stroke:var(--fg);stroke-width:1.6}
+.iv-tr{display:grid;grid-template-columns:96px 1fr 26px 44px;align-items:center;gap:8px;font-size:15px;min-height:30px}
+.iv-tbar{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.iv-tbar i{display:block;height:100%;border-radius:4px;background:var(--accent-strong)}
+.iv-tr b{text-align:right}
+.iv-delta{font-size:15px;color:var(--muted);text-align:right;white-space:nowrap}
+.iv-delta.up{color:var(--c-english-ink);font-weight:600}
+.iv-delta.down{color:var(--c-peach-ink);font-weight:600}
+
+/* ---------- 口译听说 ---------- */
+.iv-sum{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:.5px solid var(--line);font-size:15px}
+
+/* ---------- 我的录音 ---------- */
+.iv-store-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.iv-meter{height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin-top:8px}
+.iv-meter i{display:block;height:100%;background:var(--fg);border-radius:4px}
+.iv-meter i.over{background:var(--warn)}
+.iv-warn{margin:10px 0 6px;font-size:15px;color:var(--c-peach-ink);background:var(--c-peach);padding:8px 10px;border-radius:var(--r-sm)}
+.iv-group-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.iv-group-h b{font-size:17px}
+.iv-rec{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:.5px solid var(--line)}
+.iv-rec-h{display:flex;align-items:center;gap:8px}
+.iv-rec .score{margin:2px 0 4px}
+.iv-ra{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.iv-au{flex:1;min-width:0}
+.iv-au audio{margin-top:0}
+.iv-ck{flex:none;width:44px;height:44px;margin:-6px 0 0 -8px;border:0;background:none;padding:7px;cursor:pointer}
+.iv-ck svg{width:30px;height:30px;display:block}
+.iv-ck circle{fill:none;stroke:var(--ring);stroke-width:2}
+.iv-ck path{fill:none;stroke:transparent;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.iv-ck.on circle{fill:var(--accent);stroke:var(--accent-strong)}
+.iv-ck.on path{stroke:var(--accent-ink)}
+.iv-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.iv-col{min-width:0;background:var(--surface2);border-radius:var(--r-sm);padding:10px}
+.iv-col:last-child{background:var(--accent-soft)}
+.iv-col b{display:block;font-size:15px}
+.iv-col dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:8px 0 0;font-size:15px}
+.iv-col dt{color:var(--muted)}
+.iv-col dd{margin:0;text-align:right;font-weight:600}
+.iv-dl{display:grid;grid-template-columns:72px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:.5px solid var(--line);font-size:15px}
+.iv-dl:first-of-type{border-top:0}
+
+/* ---------- 检查点 ---------- */
+.iv-chip{display:inline-flex;align-items:center;font-size:15px;font-weight:600;line-height:1;padding:5px 9px;border-radius:999px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.iv-chip.ok{background:var(--c-english);color:var(--c-english-ink)}
+.iv-chip.bad{background:var(--c-peach);color:var(--c-peach-ink)}
+button.hint-row{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}
+.iv-cprow-hint{background:var(--accent-soft);box-shadow:none}
+.iv-cprow-hint b .iv-chip{vertical-align:2px;margin-left:4px}
+.iv-fix{background:var(--c-peach);border-radius:var(--r);padding:12px 14px;margin:0 0 12px}
+.iv-fix-h{display:flex;align-items:center;gap:8px;margin-bottom:4px;color:var(--c-peach-ink)}
+.iv-fix-h .iv-chip.bad{background:var(--surface);}
+.iv-fix-h .sub{color:var(--c-peach-ink);text-align:right}
+.iv-fix-row{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;background:var(--surface);border-radius:var(--r-sm);padding:10px 12px;margin-top:8px;cursor:pointer;color:var(--fg);font:inherit}
+.iv-fix-row b{font-size:16px}
+.iv-fix-row .sub{line-height:1.45}
+.iv-cpf h2{font-family:var(--font-round);font-size:22px}
+.iv-cprow{display:block;padding:12px 0;border-top:.5px solid var(--line)}
+.iv-cprow:first-of-type{margin-top:12px}
+.iv-cpl{display:flex;flex-direction:column}
+.iv-cpl b{font-size:16px}
+.iv-cpi{display:flex;align-items:center;gap:8px;margin-top:8px}
+.iv-cpi input{width:110px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);border:1px solid var(--ring);background:var(--surface);font-size:17px}
+.iv-unit{color:var(--muted);font-size:15px;min-width:34px}
+.iv-cpi .iv-chip{margin-left:auto}
+.iv-cpx{display:flex;flex-wrap:wrap;gap:4px}
+.iv-cpx .btn{padding:0 4px;white-space:normal;text-align:left;min-height:36px;margin-top:4px;font-weight:500}
+.iv-verdict{margin:14px 0;border-radius:var(--r-sm);padding:4px 12px}
+.iv-verdict.ok{background:var(--c-english)}
+.iv-verdict.bad{background:var(--c-peach)}
+.iv-vrow{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:15px}
+.iv-vrow + .iv-vrow{border-top:.5px solid var(--on-color-line)}
+.iv-vrow .iv-chip{background:var(--surface)}
+.iv-ul{margin:4px 0 8px;padding-left:20px;line-height:1.6}
+
+/* 知识地图节点「未达标」 */
+.mm-flag{font-size:15px;font-weight:700;line-height:1;padding:4px 7px;border-radius:999px;background:var(--c-peach);color:var(--c-peach-ink);white-space:nowrap;box-shadow:0 0 0 1.5px var(--c-peach-ink)}
+.iv-zhq{font-size:19px;font-weight:600;color:var(--fg)}
