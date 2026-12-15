@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '7d475a9c13';
+const VER = 'ceec570679';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1785,7 +1785,32 @@ function renderPlan(page, id) {
   if (p.txt !== undefined) add(doc, h('h1', null, p.title), h('div', { class: 'raw' }, tx(p.txt)));
   else doc.innerHTML = window.marked ? marked.parse(p.md, { gfm: true }) : '<pre></pre>';
   if (!window.marked && p.txt === undefined) doc.querySelector('pre').textContent = p.md;
-  doc.querySelectorAll('table').forEach(t => { const w = h('div', { class: 'tbl' }); t.parentNode.insertBefore(w, t); w.appendChild(t); });
+  // 手机上表格改成一行一张小卡片：第一列做标题，其余各列前面带上表头，比左右挤着的表格好读
+  const narrow = window.matchMedia('(max-width: 700px)').matches;
+  doc.querySelectorAll('table').forEach(t => {
+    const heads = [...t.querySelectorAll('thead th')].map(x => x.textContent.trim());
+    const rows = [...t.querySelectorAll('tbody tr')];
+    if (narrow && rows.length && heads.length >= 2) {
+      const list = h('div', { class: 'tcards' });
+      rows.forEach(tr => {
+        const cells = [...tr.children];
+        const card = h('div', { class: 'tcard' });
+        const first = h('div', { class: 'tc-t' }); first.innerHTML = cells[0] ? cells[0].innerHTML : '';
+        card.appendChild(first);
+        cells.slice(1).forEach((td, i) => {
+          if (!td.textContent.trim()) return;
+          const row = h('div', { class: 'tc-r' });
+          if (heads.length > 2) row.appendChild(h('span', { class: 'tc-k' }, heads[i + 1] || ''));
+          const v = h('div', { class: 'tc-v' }); v.innerHTML = td.innerHTML; row.appendChild(v);
+          card.appendChild(row);
+        });
+        list.appendChild(card);
+      });
+      t.replaceWith(list);
+      return;
+    }
+    const w = h('div', { class: 'tbl' }); t.parentNode.insertBefore(w, t); w.appendChild(t);
+  });
   const walker = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT); const hits = [];
   while (walker.nextNode()) if (walker.currentNode.nodeValue.includes('待核对') && !walker.currentNode.parentNode.closest('mark')) hits.push(walker.currentNode);
   hits.forEach(n => n.replaceWith(tx(n.nodeValue)));
