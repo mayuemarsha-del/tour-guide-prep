@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = 'a378fe418c';
+const VER = '3811790acd';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -116,7 +116,9 @@ const IDBC = (() => {
     r.onupgradeneeded = () => r.result.createObjectStore('f');
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   }));
-  const req = (mode, fn) => db().then(d => new Promise(res => { try { const q = fn(d.transaction('f', mode).objectStore('f')); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); } catch (e) { res(undefined); } })).catch(() => undefined);
+  // 有的浏览器（无痕模式、套壳浏览器）打开数据库既不成功也不报错：最多等 1.5 秒，当作没有缓存
+  const timeout = p => Promise.race([p, new Promise(res => setTimeout(() => res(undefined), 1500))]);
+  const req = (mode, fn) => timeout(db().then(d => new Promise(res => { try { const q = fn(d.transaction('f', mode).objectStore('f')); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); } catch (e) { res(undefined); } })).catch(() => undefined));
   return {
     get: k => req('readonly', s => s.get(k)),
     put: (k, v) => req('readwrite', s => s.put(v, k)),

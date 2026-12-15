@@ -15,27 +15,35 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="app.css?v=a378fe418c">
-<link rel="stylesheet" href="mindmap.css?v=a378fe418c">
-<link rel="stylesheet" href="interview.css?v=a378fe418c">
-<link rel="stylesheet" href="bank.css?v=a378fe418c">
-<link rel="stylesheet" href="docs.css?v=a378fe418c">
+<link rel="stylesheet" href="app.css?v=3811790acd">
+<link rel="stylesheet" href="mindmap.css?v=3811790acd">
+<link rel="stylesheet" href="interview.css?v=3811790acd">
+<link rel="stylesheet" href="bank.css?v=3811790acd">
+<link rel="stylesheet" href="docs.css?v=3811790acd">
 </head>
 <body>
 <div id="app">
   <nav class="tabs" id="tabs" aria-label="主导航"></nav>
-  <main id="view" tabindex="-1"><div style="padding:40vh 16px 0;text-align:center;color:#8c8c8c;font-size:16px">正在打开…</div></main>
+  <main id="view" tabindex="-1"><div id="boot-wait" style="padding:40vh 16px 0;text-align:center;color:#8c8c8c;font-size:16px">正在打开…</div></main>
+<script>
+// 10 秒还没打开：多半是网络慢（国内访问 GitHub 时快时慢），给一个重新打开的按钮
+setTimeout(function () {
+  var w = document.getElementById('boot-wait');
+  if (!w) return;
+  w.innerHTML = '网络有点慢，还在下载。<br><br><button style="font:inherit;font-size:16px;padding:10px 20px;border:0;border-radius:20px;background:#111;color:#fff" onclick="location.reload()">重新打开</button>';
+}, 10000);
+</script>
 </div>
 <div class="sync-pill" id="syncPill" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sheet-wrap" id="sheetWrap" hidden></div>
 <noscript><p style="padding:24px">这个页面需要打开 JavaScript 才能使用。</p></noscript>
-<script src="marked.min.js?v=a378fe418c"></script>
-<script src="app.js?v=a378fe418c"></script>
-<script src="mindmap.js?v=a378fe418c"></script>
-<script src="interview.js?v=a378fe418c"></script>
-<script src="bank.js?v=a378fe418c"></script>
-<script src="docs.js?v=a378fe418c"></script>
-<script src="asr.js?v=a378fe418c"></script>
+<script src="marked.min.js?v=3811790acd"></script>
+<script src="app.js?v=3811790acd"></script>
+<script src="mindmap.js?v=3811790acd"></script>
+<script src="interview.js?v=3811790acd"></script>
+<script src="bank.js?v=3811790acd"></script>
+<script src="docs.js?v=3811790acd"></script>
+<script src="asr.js?v=3811790acd"></script>
 </body>
 </html>
