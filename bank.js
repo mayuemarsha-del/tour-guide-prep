@@ -82,9 +82,9 @@
     const nc = numAll(), kn = nc.filter(c => S.cards[c.id] === 'know').length;
     return h('div', { class: 'modes bank-modes two-entry' },
       h('a', { class: 'mode', href: '#/practice/bank' }, h('span', { class: 'ic', html: I.bank }), h('b', null, '笔试题库'),
-        h('span', null, n ? `历年真题和模拟卷 · 已做 ${n} 题` : '历年真题和模拟卷，按题练或整卷计时')),
+        h('span', null, n ? `已做 ${n} 题` : '真题和模拟卷')),
       nc.length ? h('a', { class: 'mode', href: '#/practice/num' }, h('span', { class: 'ic', html: I.num }), h('b', null, '法规数字卡'), // 数字卡
-        h('span', null, `时限、金额、罚款 · 已会 ${kn}/${nc.length}`)) : null);
+        h('span', null, `已会 ${kn}/${nc.length}`)) : null);
   };
   I.bank = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/><path d="m14.5 16.5 1.5 1.5 3-3"/></svg>';
 

@@ -26,9 +26,9 @@
     KEY = { key: await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']), v: k.v };
     return KEY;
   }
-  async function fetchDec(url) {
+  async function fetchDec(url, tmo) {
     const k = await getKey();
-    const buf = new Uint8Array(await cachedBuf(url)); // 下载过的存在手机里（IndexedDB），再开不用等网络
+    const buf = new Uint8Array(await cachedBuf(url, tmo)); // 下载过的存在手机里（IndexedDB），再开不用等网络
     try { return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k.key, buf.slice(12)); } catch (e) { throw new Error('badcode'); }
   }
   async function gunzipText(ab) {
@@ -64,18 +64,19 @@
       imgBusy++;
       job.ph.dataset.state = 'loading';
       const url = `docs/${job.id}/${job.n}.enc?h=${job.d.h[job.n - 1]}`;
-      const get = () => fetchDec(url);
+      const get = () => fetchDec(url, 40000); // 一页最多等 40 秒，卡住就重试，不让后面的页一直排队
+      const pn = job.ph.querySelector('.dv-pn'); if (pn) pn.textContent = `第 ${job.n} 页 · 加载中`;
       (async () => {
         try {
           let u = blobs.get(url);
           if (!u) { let ab; try { ab = await get(); } catch (e) { if (e.message === 'badcode') throw e; await new Promise(r => setTimeout(r, 1200)); ab = await get(); } u = URL.createObjectURL(new Blob([ab], { type: 'image/jpeg' })); blobs.set(url, u); }
           const old = job.ph.querySelector('.dv-err'); if (old) old.remove();
           job.ph.appendChild(h('img', { src: u, alt: `第 ${job.n} 页`, decoding: 'async' }));
-          job.ph.dataset.state = 'ok';
+          job.ph.dataset.state = 'ok'; if (pn) pn.textContent = job.n;
         } catch (e) {
-          job.ph.dataset.state = '';
+          job.ph.dataset.state = ''; if (pn) pn.textContent = job.n;
           const old = job.ph.querySelector('.dv-err'); if (old) old.remove();
-          job.ph.appendChild(h('button', { type: 'button', class: 'dv-err', onclick: ev => { ev.stopPropagation(); pageImg(job.id, job.d, job.n, job.ph); } }, e.message === 'offline' ? '没联网，这页还没下载过 · 点一下重试' : '这页没加载出来 · 点一下重试'));
+          job.ph.appendChild(h('button', { type: 'button', class: 'dv-err', onclick: ev => { ev.stopPropagation(); pageImg(job.id, job.d, job.n, job.ph); } }, e.message === 'offline' ? '没联网，这页还没下载过 · 点一下重试' : e.message === 'slow' ? '网络太慢，这页没下完 · 点一下重试' : '这页没加载出来 · 点一下重试'));
         } finally { imgBusy--; pumpImg(); }
       })();
     }

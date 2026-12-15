@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '1f431e5576';
+const VER = '1288e67615';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -129,13 +129,17 @@ const IDBC = (() => {
   };
 })();
 /** 取一个内容不变的文件：手机里有就直接用，没有就下载并存起来。返回 ArrayBuffer；网络错误抛 offline，文件不存在抛 missing */
-async function cachedBuf(url) {
+async function cachedBuf(url, tmo) { // tmo：最多等多少毫秒，网络卡住时不一直挂着
   const hit = window.indexedDB ? await IDBC.get(url) : undefined;
   if (hit) return hit;
-  let res;
-  try { res = await fetch(url); } catch (e) { throw new Error('offline'); }
-  if (!res.ok) throw new Error('missing');
-  const buf = await res.arrayBuffer();
+  const ctl = tmo && window.AbortController ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), tmo) : 0;
+  let res, buf;
+  try {
+    try { res = await fetch(url, ctl ? { signal: ctl.signal } : undefined); } catch (e) { throw new Error(ctl && ctl.signal.aborted ? 'slow' : 'offline'); }
+    if (!res.ok) throw new Error('missing');
+    try { buf = await res.arrayBuffer(); } catch (e) { throw new Error(ctl && ctl.signal.aborted ? 'slow' : 'offline'); }
+  } finally { clearTimeout(tm); }
   if (window.indexedDB) IDBC.put(url, buf);
   return buf;
 }
@@ -1255,7 +1259,8 @@ function openSettings() {
     missing ? h('div', { class: 'info' }, '错题和卡片状态的云端功能还没开通，先存在这台设备，开通后会自动上传。') : null,
     h('div', { class: 'set-group' },
       h('div', { class: 'set-row' }, h('span', null, '朗读速度'), speedSegFull().lastChild),
-      h('div', { class: 'set-row' }, h('span', null, '数据版本'), h('span', { class: 'muted' }, `${DATA.built} · ${VER}`))),
+      h('div', { class: 'set-row' }, h('span', null, '数据版本'), h('span', { class: 'muted' }, `${DATA.built} · ${VER}`)),
+      h('div', { class: 'set-row' }, h('span', null, '浏览器内核'), h('span', { class: 'muted' }, ((navigator.userAgent.match(/(Chrome|Version)\/(\d+)/) || [])[0] || '未知').replace('Version', 'Safari')))),
     DEBUG_DATE ? h('div', { class: 'info' }, `调试日期：${DEBUG_DATE}`) : null,
     h('button', { class: 'btn block', style: 'margin-top:16px', onclick: closeSheet }, '关闭'));
   openSheet(body);
@@ -1448,17 +1453,17 @@ function renderPractice(page, seg, q) {
   add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '练习')));
   const total = DATA.parts.reduce((s, p) => s + p.sections.reduce((a, x) => a + x.cards.length, 0), 0);
   const M = (href, ic, title, desc) => h('a', { class: 'mode', href }, h('span', { class: 'ic', html: I[ic] }), h('b', null, title), h('span', null, desc));
-  // 分两组：面试（五个方块：导游词、问答卡、单词、口译、模拟面试）；笔试（考点和笔记、题库、数字卡）。
+  // 一屏放下全部入口（她用手机，不往下滑也要看到有笔试）：方块做矮，图标在左。分两组：面试（五个方块：导游词、问答卡、单词、口译、模拟面试）；笔试（考点和笔记、题库、数字卡）。
   // 整篇录音是导游词页里的一种练法，我的录音在导游词页和模拟面试页右上角，练习首页不单独放。朗读速度在各练习页和设置里调
   const hist = store.get('mockHist', []), last = hist[hist.length - 1];
-  add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '面试')), h('div', { class: 'modes' },
-    M('#/practice/tour', 'tour', '导游词', '逐段练或整篇录音'),
-    M('#/practice/qa', 'cards', '问答卡', `听英文问题直接答，共 ${total} 张`),
-    M('#/practice/words', 'words', '单词', '主题词表和我的生词，点一下听发音'),
+  add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '面试')), h('div', { class: 'modes compact' },
+    M('#/practice/tour', 'tour', '导游词', '逐段练、整篇录音'),
+    M('#/practice/qa', 'cards', '问答卡', `共 ${total} 张`),
+    M('#/practice/words', 'words', '单词', '主题词表和生词'),
     M('#/practice/interp', 'interp', '口译', '中译英、英译中'),
     M('#/practice/mock', 'today', '模拟面试', last ? `37 分钟 10 道题 · 上次 ${last.total} 分` : '37 分钟 10 道题，按考场顺序')));
   if (window.bankEntry) { // 笔试：题库、数字卡、考点和笔记，三个方块
-    const g = bankEntry();
+    const g = bankEntry(); g.classList.add('compact');
     g.appendChild(M('#/doc/written', 'book', '考点和笔记', '四科必备考点、重点笔记'));
     add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')), g);
   }
