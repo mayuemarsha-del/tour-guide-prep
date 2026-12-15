@@ -1,10 +1,10 @@
 // 离线缓存：同源文件先走网络，失败时用缓存；Supabase 请求不缓存
-const CACHE = 'guide-f49f83c913';
-const CORE = ['./', 'index.html', 'app.js?v=f49f83c913', 'app.css?v=f49f83c913', 'mindmap.js?v=f49f83c913', 'mindmap.css?v=f49f83c913', 'interview.js?v=f49f83c913', 'interview.css?v=f49f83c913', 'bank.js?v=f49f83c913', 'bank.css?v=f49f83c913', 'docs.js?v=f49f83c913', 'docs.css?v=f49f83c913', 'asr.js?v=f49f83c913', 'marked.min.js?v=f49f83c913', 'data.json?v=f49f83c913', 'dict.json?v=f49f83c913', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
+const CACHE = 'guide-fea09afb19';
+const CORE = ['./', 'index.html', 'app.js?v=fea09afb19', 'app.css?v=fea09afb19', 'mindmap.js?v=fea09afb19', 'mindmap.css?v=fea09afb19', 'interview.js?v=fea09afb19', 'interview.css?v=fea09afb19', 'bank.js?v=fea09afb19', 'bank.css?v=fea09afb19', 'docs.js?v=fea09afb19', 'docs.css?v=fea09afb19', 'asr.js?v=fea09afb19', 'marked.min.js?v=fea09afb19', 'data.json?v=fea09afb19', 'dict.json?v=fea09afb19', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all([c.add('bank.enc?v=f49f83c913').catch(() => {}), c.add('pages.json?v=f49f83c913').catch(() => {})]))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all([c.add('bank.enc?v=fea09afb19').catch(() => {}), c.add('pages.json?v=fea09afb19').catch(() => {})]))).then(() => self.skipWaiting()));
 });
 const DOCS = 'guide-docs', ASR = 'guide-asr'; // 资料页：地址带内容校验值，内容变了地址就变，所以先用缓存，换版本也不清
 self.addEventListener('activate', e => {
