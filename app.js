@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '1fdb02870c';
+const VER = '754067ab22';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -942,7 +942,8 @@ function route(soft) {
   closeWordPop();
   if (!soft) stopAllAudio();
   const { seg, q } = parseHash();
-  const tab = TABS.some(t => t[0] === seg[0]) ? seg[0] : 'today';
+  const isDoc = seg[0] === 'doc'; // 资料阅读器，属于「计划」
+  const tab = isDoc ? 'plan' : TABS.some(t => t[0] === seg[0]) ? seg[0] : 'today';
   renderTabs(tab);
   const view = $('#view');
   if (!S.code && !S.localOnly) { view.innerHTML = ''; view.appendChild(renderGate()); return; }
@@ -952,7 +953,8 @@ function route(soft) {
   view.innerHTML = '';
   const page = h('div', { class: 'page' });
   view.appendChild(page);
-  if (tab === 'today') renderToday(page, q);
+  if (isDoc && window.docRoute) docRoute(page, seg[1], q);
+  else if (tab === 'today') renderToday(page, q);
   else if (tab === 'practice') renderPractice(page, seg.slice(1), q);
   else if (tab === 'mistakes') renderMistakes(page, q);
   else if (seg[1] === 'map' && window.renderMindmap) renderMindmap(page, q, soft); // 知识地图
@@ -1151,9 +1153,11 @@ function taskRow(day, it, readOnly) {
   const done = isDone(day, it.id);
   const chk = h('button', { type: 'button', class: 'check' + (done ? ' on' : ''), 'aria-pressed': done ? 'true' : 'false', 'aria-label': (done ? '取消完成：' : '完成：') + it.t, disabled: readOnly,
     html: '<svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="13"/><path d="M9.5 15.5l4 4 7-8"/></svg>' });
+  const txt = h('button', { type: 'button', class: 'txt', onclick: () => { location.hash = linkHash(it.l); } }, it.t.split(' —— ')[0], it.l ? h('span', { class: 'go' }, '  ' + (it.l.tab === 'practice' ? '去练' : '去看') + ' ›') : null,
+      it.t.includes(' —— ') ? h('span', { class: 'detail' }, it.t.split(' —— ')[1]) : null);
+  const docChips = it.docs && it.docs.length ? h('div', { class: 'task-docs' }, it.docs.map(([label, href]) => h('a', { href }, '打开' + label))) : null;
   const row = h('div', { class: 'task' + (done ? ' done' : '') }, chk,
-    h('button', { type: 'button', class: 'txt', onclick: () => { location.hash = linkHash(it.l); } }, it.t.split(' —— ')[0], it.l ? h('span', { class: 'go' }, '  ' + (it.l.tab === 'practice' ? '去练' : '去看') + ' ›') : null,
-      it.t.includes(' —— ') ? h('span', { class: 'detail' }, it.t.split(' —— ')[1]) : null),
+    docChips ? h('div', { class: 'task-main' }, txt, docChips) : txt,
     h('span', { class: 'min' }, `${it.m} 分`));
   chk.addEventListener('click', () => {
     const now = !isDone(day, it.id);
@@ -1234,7 +1238,7 @@ function renderPractice(page, seg, q) {
 }
 function backLink(href, text) { return h('a', { class: 'back', href }, '‹ ', text); }
 function sightChips(cur, hrefFn) {
-  return h('div', { class: 'chips scroll', role: 'tablist' }, DATA.sights.map(s => h('a', { class: 'chip' + (s.id === cur ? ' on' : ''), href: hrefFn(s), role: 'tab', 'aria-selected': s.id === cur ? 'true' : 'false', style: 'text-decoration:none;color:inherit' }, s.name)));
+  return h('div', { class: 'chips scroll', role: 'tablist' }, DATA.sights.map(s => h('a', { class: 'chip' + (s.id === cur ? ' on' : ''), href: hrefFn(s), role: 'tab', 'aria-selected': s.id === cur ? 'true' : 'false', style: 'text-decoration:none' }, s.name)));
 }
 
 /* ---------- 导游词 ---------- */
@@ -1392,7 +1396,7 @@ function practiceQa(page, q) {
 /* ---------- 单词 ---------- */
 function wordChips(cur) {
   const chips = sightChips(cur, x => `#/practice/words?s=${x.id}`);
-  chips.appendChild(h('a', { class: 'chip' + (cur === 'mine' ? ' on' : ''), href: '#/practice/words?s=mine', role: 'tab', 'aria-selected': cur === 'mine' ? 'true' : 'false', style: 'text-decoration:none;color:inherit' }, `我的生词 ${myWords().length || ''}`.trim()));
+  chips.appendChild(h('a', { class: 'chip' + (cur === 'mine' ? ' on' : ''), href: '#/practice/words?s=mine', role: 'tab', 'aria-selected': cur === 'mine' ? 'true' : 'false', style: 'text-decoration:none' }, `我的生词 ${myWords().length || ''}`.trim()));
   return chips;
 }
 /* 我的生词：在英文里点词、气泡里「加入生词」攒下来的，只存在这台设备 */

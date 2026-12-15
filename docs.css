@@ -1,0 +1,32 @@
+/* 资料阅读器 */
+.dv-title{font-size:24px!important;line-height:1.3;word-break:break-all}
+.dv-bar{display:flex;gap:10px;align-items:center;margin:4px 0 14px}
+.dv-bar .seg{flex:1}
+.dv-pages{display:flex;flex-direction:column;gap:10px;margin:0 -16px;padding:0 6px 80px}
+.dv-page{position:relative;width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+.dv-page img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dv-pn{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#c4c4c4;font-size:15px}
+.dv-err{position:absolute;left:0;right:0;bottom:40%;text-align:center;color:#8c8c8c;font-size:15px}
+.dv-counter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:20;min-height:40px;padding:0 16px;border-radius:20px;border:0;background:rgba(17,17,17,.82);color:#fff;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;backdrop-filter:blur(8px)}
+.dv-list{display:flex;flex-direction:column;padding:4px 0}
+.dv-list a{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 16px;text-decoration:none;color:var(--fg);font-size:16px;line-height:1.4}
+.dv-list a + a{border-top:1px solid var(--line)}
+.dv-list .grow{flex:1;min-width:0}
+.dv-list small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.dv-list .go{color:var(--muted);font-size:14px;white-space:nowrap}
+.dv-text{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 16px;font-size:17px;line-height:1.75;color:var(--fg);word-break:break-word;overflow-wrap:anywhere}
+.dv-text p{margin:0 0 6px}
+.dv-text ul,.dv-text ol{margin:0 0 8px;padding-left:22px}
+.dv-text li{margin:2px 0}
+.dv-text .dv-tw{overflow-x:auto;margin:8px 0 12px;-webkit-overflow-scrolling:touch}
+.dv-text table{border-collapse:collapse;min-width:100%;font-size:15px;line-height:1.55}
+.dv-text td,.dv-text th{border:1px solid var(--ring);padding:6px 8px;vertical-align:top}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dv-text [style*="color:#"]{filter:brightness(1.6)}}
+:root[data-theme="dark"] .dv-text [style*="color:#"]{filter:brightness(1.6)}
+/* 计划正文里的资料链接、今天页任务下的资料按钮 */
+.doc a[href^="#/doc/"]{background:var(--accent-soft);color:var(--fg);text-decoration:none;border-radius:6px;padding:1px 6px;font-weight:500}
+.task-main{flex:1;min-width:0}
+.task-main .txt{width:100%}
+.task-docs{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px}
+.task-docs a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:var(--accent-soft);color:var(--fg);font-size:14px;font-weight:600;text-decoration:none}
+.task.done .task-docs a{opacity:.55}

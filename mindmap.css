@@ -96,3 +96,9 @@
 .mm-entry .sub{display:flex;align-items:center;gap:6px}
 .mm-entry .sub::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .mm-entry-line{font-weight:600;font-size:16px;line-height:1.4}
+
+/* 说明面板里的资料按钮 */
+.mm-p-docs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 4px}
+.mm-p-dl{font-size:14px;color:var(--muted);margin-right:2px}
+.mm-p-docs a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:600;text-decoration:none}
+.mm-p-d.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

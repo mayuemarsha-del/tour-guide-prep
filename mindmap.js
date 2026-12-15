@@ -390,16 +390,22 @@
       panel.hidden = false;
       const st = status(n, d), m = mastery(n);
       const crumbs = pathOf(n).slice(0, -1).map(x => x.t).join(' · ');
-      const link = n.l ? h('a', { class: 'btn primary sm', href: linkHash(n.l) }, n.l.tab === 'practice' ? '去练 ›' : '看计划 ›') : null;
+      // 最细一级的知识点自己没有说明时，用上一级的安排（什么时候学、看哪一章）
+      let src = n; while (src && !src.d && !src.l && src.parent && src.parent.depth > 0) src = src.parent;
+      const own = src === n;
+      const link = src.l ? h('a', { class: 'btn primary sm', href: linkHash(src.l) }, src.l.tab === 'practice' ? '去练 ›' : '看计划 ›') : null;
+      const docs = n.docs && n.docs.length ? h('div', { class: 'mm-p-docs' }, h('span', { class: 'mm-p-dl' }, '看资料'), n.docs.map(([label, href]) => h('a', { href }, label))) : null;
+      const showD = src.d && (MM.detail || !own);
       add(panel,
         h('div', { class: 'mm-p-top' },
           h('div', { class: 'grow' }, crumbs ? h('div', { class: 'mm-p-crumb' }, crumbs) : null, h('b', { class: 'mm-p-t' }, n.t)),
           h('button', { type: 'button', class: 'icon-btn mm-p-x', 'aria-label': '关闭说明', onclick: () => { MM.sel = null; layout(); showPanel(); } }, '✕')),
-        h('div', { class: 'mm-p-meta' }, h('span', { class: 'mm-p-st st-' + st }, ST_TEXT[st] || ''), span(n) ? h('span', null, span(n)) : null, n.sc ? h('span', null, `占 ${n.sc}`) : null),
+        h('div', { class: 'mm-p-meta' }, h('span', { class: 'mm-p-st st-' + st }, ST_TEXT[st] || ''), span(src) ? h('span', null, span(src)) : null, n.sc ? h('span', null, `占 ${n.sc}`) : null),
         m && m.total ? h('div', { class: 'mm-p-bar' }, h('span', null, `问答卡已会 ${m.know}/${m.total}`), h('i', null, h('b', { style: `width:${m.know / m.total * 100}%` }))) : null,
-        n.d && MM.detail ? h('div', { class: 'mm-p-d' }, n.d) : null,
-        n.d || link ? h('div', { class: 'mm-p-act' },
-          n.d ? h('button', { type: 'button', class: 'btn soft sm', 'aria-expanded': String(!!MM.detail), onclick: () => { MM.detail = !MM.detail; showPanel(); } }, MM.detail ? '收起说明 ▴' : '看说明 ▾') : null, link) : null);
+        docs,
+        showD ? h('div', { class: 'mm-p-d' + (own ? '' : ' clamp') }, own ? src.d : '什么时候学：' + src.d) : null,
+        src.d || link ? h('div', { class: 'mm-p-act' },
+          src.d && own ? h('button', { type: 'button', class: 'btn soft sm', 'aria-expanded': String(!!MM.detail), onclick: () => { MM.detail = !MM.detail; showPanel(); } }, MM.detail ? '收起说明 ▴' : '看说明 ▾') : null, link) : null);
     }
 
     // 先放进页面再量尺寸
