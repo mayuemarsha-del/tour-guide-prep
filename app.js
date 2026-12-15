@@ -1,6 +1,6 @@
-/* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
+/* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = 'f7e62b63e7';
+const VER = '7d475a9c13';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -140,7 +140,7 @@ async function cachedBuf(url) {
 const cachedJson = async url => JSON.parse(new TextDecoder().decode(await cachedBuf(url)));
 function cleanOldCache() {
   if (!window.indexedDB) return;
-  IDBC.keys().then(ks => (ks || []).forEach(k => { if (/^((data|pages|dict)\.json|bank\.enc|docs\/k\.json)\?v=/.test(k) && !k.endsWith('v=' + VER)) IDBC.del(k); }));
+  IDBC.keys().then(ks => (ks || []).forEach(k => { if (/^((data|pages|dict)\.json|bank\.enc|docs\/k\.json|p\/[^?]+\.json)\?v=/.test(k) && !k.endsWith('v=' + VER)) IDBC.del(k); }));
 }
 
 /* ================================================================ 同步 */
@@ -1730,28 +1730,8 @@ function mistakeReview(page, list) {
 }
 
 /* ================================================================ 计划 */
-async function loadPages() {
-  if (PAGES) return PAGES;
-  // 网络慢时最多试 3 次；带版本号的取不到就用任何一版缓存（离线缓存按不带参数也能找到）
-  let last;
-  for (let i = 0; i < 3; i++) {
-    try {
-      if (i === 0) PAGES = await cachedJson('pages.json?v=' + VER);
-      else { const res = await fetch(i < 2 ? 'pages.json?v=' + VER : 'pages.json', i === 1 ? { cache: 'reload' } : undefined); if (!res.ok) throw new Error('http ' + res.status); PAGES = await res.json(); }
-      return PAGES;
-    } catch (e) { last = e; await new Promise(r => setTimeout(r, 800 * (i + 1))); }
-  }
-  throw last;
-}
 function renderPlan(page, id) {
-  if (!PAGES) {
-    add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, '正在加载计划…'))));
-    loadPages().then(() => route(true)).catch(() => {
-      page.innerHTML = '';
-      add(page, emptyCard('计划没有加载出来，可能是网络慢。'), h('button', { class: 'btn primary block', style: 'margin-top:10px', onclick: () => route() }, '重新加载'));
-    });
-    return;
-  }
+  if (!PAGES) PAGES = DATA.pages || [];
   const byId = Object.fromEntries(PAGES.map(p => [p.id, p]));
   const p = id && byId[id];
   const GRP = { overview: '总览', sights: '讲解景点', cards: '问答卡', raw: '原始资料' };
@@ -1788,6 +1768,14 @@ function renderPlan(page, id) {
       return h('a', { class: 'plan-grp pg-' + k, href: '#/plan/g-' + k }, h('b', null, GRP[k]), h('span', null, DESC[k]), h('em', null, n + ' 项'));
     })));
     add(page, h('p', { class: 'sub', style: 'margin:16px 4px' }, '这里的勾选只记在这台设备上。'));
+    return;
+  }
+  if (p.md === undefined && p.txt === undefined) { // 正文按需取：下载过的存在手机里
+    add(page, backLink('#/plan', '计划'), h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, '正在打开…'))));
+    cachedJson(`p/${p.id}.json?v=${VER}`).then(x => { Object.assign(p, x); route(true); }).catch(() => {
+      page.innerHTML = '';
+      add(page, backLink('#/plan', '计划'), emptyCard('这一页没有打开，可能是网络慢。'), h('button', { class: 'btn primary block', style: 'margin-top:10px', onclick: () => route() }, '重新加载'));
+    });
     return;
   }
   const parent = p.parent ? byId[p.parent] : null;
