@@ -386,7 +386,7 @@
     function showPanel() {
       panel.innerHTML = '';
       const n = MM.sel && byId[MM.sel];
-      if (!n) { panel.hidden = true; return; }
+      if (!n || (n.c && n.c.length)) { panel.hidden = true; return; } // 只有最细一级的知识点弹说明卡，上一级点了只展开收起
       panel.hidden = false;
       const st = status(n, d), m = mastery(n);
       const crumbs = pathOf(n).slice(0, -1).map(x => x.t).join(' · ');
