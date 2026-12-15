@@ -163,7 +163,7 @@
           title: `${s ? s.name : ''} · ${meta.kind === 'full' ? '整篇' : '第 ' + meta.para + ' 段'}`,
           metrics: metricsOf(r, meta.ref, 'en')
         });
-        b.textContent = '已保存到我的录音';
+        b.replaceWith(h('a', { class: 'btn soft sm iv-save', href: '#/practice/recs' }, '已保存 · 去我的录音 ›'));
       } catch (e) { b.disabled = false; b.textContent = '保存到存档'; toast('没有保存成功：' + e.message); }
     });
     return h('div', { class: 'acts', style: 'margin-top:10px' }, b, h('a', { class: 'btn ghost sm', href: '#/practice/recs' }, '我的录音 ›'));
@@ -255,7 +255,7 @@
 
   function mockIntro(box) {
     add(box, backLink('#/practice', '练习'),
-      h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '模拟面试'), h('div', { class: 'sub' }, '37 分钟 · 10 道题 · 按顺序作答，不能回到上一题'))));
+      h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '模拟面试'), h('div', { class: 'sub' }, '37 分钟 · 10 道题 · 按顺序作答，不能回到上一题')), recsLink()));
     add(box, h('div', { class: 'card iv-flow' },
       h('h2', null, '流程'),
       h('ol', null,

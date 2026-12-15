@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '40e6221362';
+const VER = '87a5e15209';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1333,22 +1333,23 @@ function renderPractice(page, seg, q) {
   add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '练习')));
   const total = DATA.parts.reduce((s, p) => s + p.sections.reduce((a, x) => a + x.cards.length, 0), 0);
   const M = (href, ic, title, desc) => h('a', { class: 'mode', href }, h('span', { class: 'ic', html: I[ic] }), h('b', null, title), h('span', null, desc));
-  // 分两组：面试（四个方块，下面是整篇录音、模拟面试、我的录音）；笔试（考点和笔记、题库、数字卡）。朗读速度在各练习页和设置里调，这里不放
+  // 分两组：面试（五个方块：导游词、问答卡、单词、口译、模拟面试）；笔试（考点和笔记、题库、数字卡）。
+  // 整篇录音是导游词页里的一种练法，我的录音在导游词页和模拟面试页右上角，练习首页不单独放。朗读速度在各练习页和设置里调
+  const hist = store.get('mockHist', []), last = hist[hist.length - 1];
   add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '面试')), h('div', { class: 'modes' },
-    M('#/practice/tour', 'tour', '导游词', '看中文说英文，逐段录音对照'),
+    M('#/practice/tour', 'tour', '导游词', '逐段练或整篇录音'),
     M('#/practice/qa', 'cards', '问答卡', `听英文问题直接答，共 ${total} 张`),
     M('#/practice/words', 'words', '单词', '主题词表和我的生词，点一下听发音'),
-    M('#/practice/interp', 'interp', '口译', '中译英、英译中')));
-  const rows = window.ivPracticeEntries ? ivPracticeEntries() : h('div', { class: 'iv-entries' });
-  rows.prepend(h('a', { class: 'hint-row iv-entry iv-e0', href: '#/practice/tour?full=1' }, h('span', { class: 'ic', html: I.tour }),
-    h('span', { class: 'grow' }, h('b', null, '整篇录音'), h('div', { class: 'sub' }, '计时讲一整篇，目标 7–8 分钟')), h('span', { class: 'go' }, '开始 ›')));
-  rows.style.marginTop = '12px';
-  add(page, rows); // 录音和模拟面试跟在面试四个方块下面，同一组
-  if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')),
-    h('a', { class: 'hint-row iv-entry iv-e4', href: '#/doc/written', style: 'margin-bottom:10px' }, h('span', { class: 'ic', html: I.cards }),
-      h('span', { class: 'grow' }, h('b', null, '考点和笔记'), h('div', { class: 'sub' }, '四科必备考点、重点笔记')), h('span', { class: 'go' }, '看 ›')),
-    bankEntry()); // 题库
+    M('#/practice/interp', 'interp', '口译', '中译英、英译中'),
+    M('#/practice/mock', 'today', '模拟面试', last ? `37 分钟 10 道题 · 上次 ${last.total} 分` : '37 分钟 10 道题，按考场顺序')));
+  if (window.bankEntry) { // 笔试：题库、数字卡、考点和笔记，三个方块
+    const g = bankEntry();
+    g.appendChild(M('#/doc/written', 'book', '考点和笔记', '四科必备考点、重点笔记'));
+    add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')), g);
+  }
 }
+I.book = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M8 7.5h8M8 11h6"/></svg>'; // 考点和笔记
+function recsLink() { return h('a', { class: 'speed-pill', href: '#/practice/recs' }, icon('mic'), h('span', null, '我的录音')); } // 存档录音的入口，放在页头右边
 function backLink(href, text) { return h('a', { class: 'back', href }, '‹ ', text); }
 function sightChips(cur, hrefFn) {
   return h('div', { class: 'chips scroll', role: 'tablist' }, DATA.sights.map(s => h('a', { class: 'chip' + (s.id === cur ? ' on' : ''), href: hrefFn(s), role: 'tab', 'aria-selected': s.id === cur ? 'true' : 'false', style: 'text-decoration:none' }, s.name)));
@@ -1361,7 +1362,7 @@ function practiceTour(page, q) {
   const full = q.full === '1';
   const showEn = q.show === 'en';
   const from = +q.f || 0, to = +q.t || from;
-  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '导游词'))));
+  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '导游词')), recsLink()));
   add(page, sightChips(s.id, x => `#/practice/tour?s=${x.id}${full ? '&full=1' : ''}`));
   const seg = h('div', { class: 'seg', style: 'margin:14px 0 6px' },
     h('button', { class: full ? '' : 'on', onclick: () => { location.hash = `#/practice/tour?s=${s.id}`; } }, '逐段练'),

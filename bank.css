@@ -109,3 +109,4 @@
 .num-a{font-family:var(--font-round);font-size:22px;font-weight:700;line-height:1.45;margin:2px 0 8px;overflow-wrap:anywhere}
 .num-k{font-size:15px;color:var(--fg2);margin-top:4px}
 .num-k b{color:var(--fg)}
+.modes.bank-modes.two-entry .mode:nth-child(3){grid-column:1/-1;min-height:112px;background:var(--c-peach)}
