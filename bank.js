@@ -425,6 +425,7 @@
     if (q.p == null) {
       const kn = all.filter(c => S.cards[c.id] === 'know').length, dk = all.filter(c => S.cards[c.id] === 'dontknow');
       add(page, h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '法规数字卡'), h('div', { class: 'sub' }, `${all.length} 张 · 已会 ${kn} · 不会 ${dk.length}`))),
+        window.srsDue && srsDue('num').ids.length ? h('a', { class: 'btn primary block', href: '#/practice/num?p=due', style: 'margin-bottom:10px' }, `今天要复习 ${srsDue('num').ids.length} 张`) : null,
         h('a', { class: 'btn soft block', href: '#/practice/num?p=m3', style: 'margin-bottom:10px' }, NUM_NAMES.m3),
         h('a', { class: 'btn soft block', href: '#/practice/num?p=m4', style: 'margin-bottom:10px' }, NUM_NAMES.m4),
         dk.length ? h('a', { class: 'btn block', href: '#/practice/num?p=dk', style: 'margin-bottom:14px' }, `只练标了「不会」的 ${dk.length} 张`) : null);
@@ -437,13 +438,14 @@
       return;
     }
     let deck, title;
-    if (q.p === 'dk') { deck = all.filter(c => S.cards[c.id] === 'dontknow'); title = '标了「不会」的数字卡'; }
+    if (q.p === 'due') { const ids = window.srsDue ? srsDue('num').ids : []; deck = ids.map(id => all.find(c => c.id === id)).filter(Boolean); title = '今天要复习的数字卡'; } // 记忆曲线到期
+    else if (q.p === 'dk') { deck = all.filter(c => S.cards[c.id] === 'dontknow'); title = '标了「不会」的数字卡'; }
     else if (NUM_SETS[q.p]) { deck = all.filter(c => NUM_SETS[q.p].includes(c.sec.n)); title = NUM_NAMES[q.p]; }
     else { deck = all.filter(c => c.sec.n === +q.p); title = deck.length ? `${deck[0].sec.n}. ${deck[0].sec.name}` : '数字卡'; }
     const f = +q.f || 0, t = +q.t || 0;
     if (f) deck = deck.slice(f - 1, t || deck.length);
     add(page, h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title', style: 'font-size:22px' }, title), h('div', { class: 'sub' }, `${deck.length} 张` + (f ? `（第 ${f}${t && t !== f ? '–' + t : ''} 张）` : '')))));
-    if (!deck.length) { add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, q.p === 'dk' ? '没有标「不会」的卡。' : '这里还没有卡片。')))); return; }
+    if (!deck.length) { add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, q.p === 'dk' ? '没有标「不会」的卡。' : q.p === 'due' ? '今天要复习的数字卡都复习完了。' : '这里还没有卡片。')))); return; }
     let order = deck, i = 0;
     const holder = h('div');
     const setSeg = e => e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget));

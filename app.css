@@ -558,3 +558,8 @@ a.speed-pill{text-decoration:none}
 .modes.compact > .mode .ic svg{width:22px;height:22px}
 .modes.compact > .mode b{font-size:16px;line-height:1.3}
 .modes.compact > .mode > span:not(.ic){font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 复习组：按记忆曲线到期的卡片、错题、学过的内容 */
+.group-h.复习 .pill{background:var(--c-aqua);color:var(--c-aqua-ink)}
+.rv-hints{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.rv-hints .hint-row{margin:0}
+.rv-hints .hint-row .sub{font-size:13px;margin-top:1px}

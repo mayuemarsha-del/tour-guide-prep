@@ -1,10 +1,11 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '53e2e7b0d6';
+const VER = '3f2e5ced81';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
-const INTERVALS = [1, 3, 7];
+const INTERVALS = [1, 3, 7, 15, 30, 60]; // 记忆曲线：错题和卡片答对后隔这么多天再复习，答错从头开始
+const SRS_CAP = { qa: 20, num: 15 };      // 每天最多复习的卡片数，超出的顺延到第二天
 const RATES = [['慢', 0.7], ['稍慢', 0.85], ['正常', 1]];
 
 /* ================================================================ 小工具 */
@@ -100,12 +101,13 @@ const S = {
   checkins: store.get('checkins', {}),       // {day: {itemId: true/false}}
   mistakes: store.get('mistakes', {}),       // {id: 错题}
   cards: store.get('cards', {}),             // {cardId: 'know'|'dontknow'}
+  srs: store.get('srs', {}),                 // 卡片复习进度 {cardId: {s: 连续答对档数 0–6, d: 下次复习日, l: 上次复习日}}
   queue: store.get('queue', []),             // 待同步操作
   flags: store.get('flags', {}),             // 跳过/补做标记 {"skip:day:id":1, "makeup:day:id":1}
   rate: store.get('rate', 0.85),
   offline: false, missingFns: {}, lastSync: store.get('lastSync', null),
 };
-const saveState = () => { store.set('checkins', S.checkins); store.set('mistakes', S.mistakes); store.set('cards', S.cards); store.set('queue', S.queue); store.set('flags', S.flags); };
+const saveState = () => { store.set('checkins', S.checkins); store.set('mistakes', S.mistakes); store.set('cards', S.cards); store.set('srs', S.srs); store.set('queue', S.queue); store.set('flags', S.flags); };
 
 /* ================================================================ 本机文件缓存
  * 内容不会变的文件（地址带版本号 ?v= 或校验值 ?h=）下载一次就存进 IndexedDB，之后直接从手机里读。
@@ -238,6 +240,15 @@ async function pull() {
     for (const op of S.queue) if (op.fn === 'exam_set_card_status') map[op.args.p_card_id] = op.args.p_status;
     S.cards = map; changed = true;
   } catch (e) { if (e.kind === 'missing') S.missingFns.exam_get_card_status = true; else if (e.kind === 'network') S.offline = true; }
+  try {
+    const rows = await rpc('exam_get_srs', {});
+    const map = {};
+    for (const r of rows || []) map[r.card_id] = { s: r.step, d: r.due, l: r.last_day };
+    for (const op of S.queue) if (op.fn === 'exam_set_srs') map[op.args.p_card_id] = { s: op.args.p_step, d: op.args.p_due, l: op.args.p_last };
+    for (const [cid, o] of Object.entries(S.srs)) if (map[cid] && o.s0 != null && o.l === map[cid].l) map[cid].s0 = o.s0;
+    S.srs = map; changed = true; delete S.missingFns.exam_get_srs;
+    srsMigrate();
+  } catch (e) { if (e.kind === 'missing') S.missingFns.exam_get_srs = true; else if (e.kind === 'network') S.offline = true; }
   if (!S.offline) { S.lastSync = new Date().toISOString(); store.set('lastSync', S.lastSync); }
   saveState(); updatePill();
   const busy = document.querySelector('.pulse') || (document.activeElement && document.activeElement.matches('input,textarea')) || misView !== 'list' || !$('#sheetWrap').hidden;
@@ -283,9 +294,40 @@ function deleteMistake(id) {
   if (canSync()) enqueue('exam_delete_mistake', { p_id: id }, `m:${id}`);
 }
 function setCardStatus(cid, status) {
-  S.cards[cid] = status; saveState();
+  S.cards[cid] = status;
+  srsSet(cid, status === 'know'); // 标「会」进入下一档，标「不会」从头开始
+  saveState();
   if (canSync()) enqueue('exam_set_card_status', { p_card_id: cid, p_status: status }, `c:${cid}`);
 }
+/* ---------- 卡片记忆曲线 ----------
+ * 问答卡、数字卡每标一次「会」，下次复习往后推一档（1、3、7、15、30、60 天），标「不会」明天再来。
+ * 同一天里重复标只算一次升档，避免一天里连点几次就跳到很久以后。 */
+function srsSet(cid, ok) {
+  const t = today(), o = S.srs[cid] || { s: 0 };
+  const base = o.l === t ? (o.s0 != null ? o.s0 : o.s) : o.s; // 今天已经标过：按今天之前的档位重新算
+  const s = ok ? Math.min(6, base + 1) : 0;
+  S.srs[cid] = { s, d: addDays(t, ok ? INTERVALS[s - 1] : 1), l: t, s0: base };
+  if (canSync()) enqueue('exam_set_srs', { p_card_id: cid, p_step: s, p_due: S.srs[cid].d, p_last: t }, `s:${cid}`);
+}
+/** 以前只标过「会/不会」、还没有复习进度的卡：补上进度（不会的今天复习，会的 3 天后） */
+function srsMigrate() {
+  const t = today(); let n = 0;
+  for (const [cid, st] of Object.entries(S.cards)) {
+    if (S.srs[cid]) continue;
+    S.srs[cid] = st === 'know' ? { s: 1, d: addDays(t, 3), l: null } : { s: 0, d: t, l: null };
+    if (canSync()) enqueue('exam_set_srs', { p_card_id: cid, p_step: S.srs[cid].s, p_due: S.srs[cid].d, p_last: null }, `s:${cid}`);
+    n++;
+  }
+  if (n) saveState();
+}
+/** 今天该复习的卡片编号：到期最早的排前面，每天最多 SRS_CAP 张；今天已经复习过的不算 */
+function srsDue(kind) {
+  const t = today();
+  const ids = Object.entries(S.srs).filter(([cid, o]) => (kind === 'num') === cid.startsWith('num:') && o.d <= t && o.l !== t)
+    .sort((a, b) => a[1].d < b[1].d ? -1 : a[1].d > b[1].d ? 1 : 0).map(([cid]) => cid);
+  return { ids: ids.slice(0, SRS_CAP[kind]), total: ids.length };
+}
+window.srsDue = srsDue;
 function newMistake(o) {
   return { id: uuid(), source: 'manual', subject: '面试', question: '', answer: '', note: '', card_id: null, created_at: new Date().toISOString(),
     next_review: addDays(today(), 1), interval_step: 0, correct_streak: 0, mastered: false, ...o };
@@ -300,8 +342,8 @@ function addCardMistake(card, part) {
 }
 function reviewMistake(m, ok) {
   if (ok) {
-    m.correct_streak = Math.min(3, (m.correct_streak || 0) + 1);
-    if (m.correct_streak >= 3) { m.mastered = true; m.interval_step = 3; }
+    m.correct_streak = Math.min(6, (m.correct_streak || 0) + 1);
+    if (m.correct_streak >= 6) { m.mastered = true; m.interval_step = 6; } // 60 天后还答对才算掌握
     else { m.interval_step = m.correct_streak; m.next_review = addDays(today(), INTERVALS[m.interval_step]); }
   } else {
     m.correct_streak = 0; m.interval_step = 0; m.next_review = addDays(today(), 1);
@@ -1123,7 +1165,7 @@ function renderGate() {
           try { await rpc('exam_set_key_wrap', { p_key_wrap: await wrapSecret(pass, r.username, pass) }, r.token); } catch (x) { }
         }
         if (S.user && S.user !== r.username) { // 这台设备换了人：上一个人的打卡、错题不留给下一个人
-          S.checkins = {}; S.mistakes = {}; S.cards = {}; S.queue = []; S.flags = {};
+          S.checkins = {}; S.mistakes = {}; S.cards = {}; S.srs = {}; S.queue = []; S.flags = {};
         }
         const fresh = !S.user; // 这台设备第一次登录：本机已有的记录补传上去
         S.tok = r.token; S.user = r.username; S.admin = !!r.admin; S.code = secret;
@@ -1302,7 +1344,7 @@ function renderToday(page) {
       h('p', { style: 'font-size:18px;color:var(--fg);font-weight:600' }, '计划从 2027 年 1 月 1 日开始'),
       h('p', null, `还有 ${diffDays(realToday, DATA.start)} 天。可以先看看第一天要做什么。`)),
       h('button', { class: 'btn primary', onclick: () => { previewDay = DATA.start; route(true); } }, '预览 1 月 1 日')));
-    renderMistakeHint(page);
+    const hb = h('div'); if (renderSrsHints(hb)) add(page, h('div', { class: 'sec-title' }, h('span', null, '复习')), hb);
     return;
   }
   if (previewDay) add(page, h('div', { class: 'preview-bar' }, h('span', null, `正在预览 ${cn(previewDay)}，只能看不能打勾`), h('button', { class: 'btn sm', onclick: () => { previewDay = null; route(true); } }, '返回')));
@@ -1329,7 +1371,6 @@ function renderToday(page) {
       add(page, det);
     }
   }
-  renderMistakeHint(page);
   if (window.ivToday) ivToday(page, day, readOnly); // 模拟面试：检查结果填写、补课提示
 
   // 今日任务
@@ -1348,9 +1389,98 @@ function renderToday(page) {
     const gm = list.reduce((s, it) => s + it.m, 0);
     add(page, h('div', { class: 'group ' + g }, h('div', { class: 'group-h ' + g }, h('span', { class: 'pill' }, g), h('span', null, `${gm} 分钟`)), h('div', { class: 'list' }, list.map(it => taskRow(day, it, readOnly)))));
   }
+  // 复习：按记忆曲线到期的卡片、错题和学过的内容
+  if (!readOnly) {
+    const rv = planReviews(day), hb = h('div', { class: 'rv-hints' }), nh = renderSrsHints(hb);
+    if (rv.length || nh) {
+      const rvDone = rv.filter(it => isDone(day, it.id)).length;
+      add(page, h('div', { class: 'group 复习' }, h('div', { class: 'group-h 复习' }, h('span', { class: 'pill' }, '复习'), h('span', null, rv.length ? `${rvDone}/${rv.length} · 约 ${rv.reduce((a, it) => a + it.m, 0)} 分钟` : '按记忆曲线')),
+        nh ? hb : null, rv.length ? h('div', { class: 'list' }, rv.map(it => taskRow(day, it, false))) : null,
+        rv.later ? h('p', { class: 'note', style: 'margin:8px 4px 0' }, `还有 ${rv.later} 条复习顺延到之后几天`) : null));
+    }
+  }
   if (makeups.length) add(page, h('div', { class: 'group 补做' }, h('div', { class: 'group-h 补做' }, h('span', { class: 'pill' }, '补做昨天')), h('div', { class: 'list' }, makeups.map(it => taskRow(yday, it, false)))));
 
   renderMonth(page, day);
+}
+/* ---------- 按记忆曲线安排的复习任务 ----------
+ * 不改计划文档，由打卡记录算出来：
+ * 1. 导游词：哪天打勾了导游词任务，那几段在第 2、7、30 天各「脱稿讲一遍并录音」；一个景点全部学完后，每 30 天整篇讲一遍，直到面试。
+ * 2. 笔试：一周的章节学完（这周最后一天过去、且打过勾），第 7、30 天各做一次这几章的题，直到笔试。
+ * 3. 考前 6 周：每周一次笔试整卷、一次模拟面试（计划里那周已经有的不重复加）。
+ * 过期没做的复习不会越堆越多：同一段内容只显示最近该做的那一次。复习任务也存在打卡表里，编号 rv: 开头。 */
+const RV_TOUR = [1, 7, 30], RV_WRITTEN = [7, 30];
+const RV_CAP = { t: 4, w: 2 }; // 每天最多几条：导游词分段 4 条、笔试 2 条；攒多了先做刚学的，其余顺延
+function planReviews(day) {
+  const T = DATA.tasks, days = Object.keys(T).sort(), out = [];
+  const doneBefore = key => Object.keys(S.checkins).some(d => d < day && S.checkins[d][key]);
+  const doneIn = (key, a, b) => Object.keys(S.checkins).some(d => d >= a && d <= b && S.checkins[d][key]);
+  const ex = DATA.exams['2027'];
+  const push = (key, t, m, l, docs, pri) => { if (!doneBefore(key)) out.push({ id: key, g: '复习', t, m, l, docs, pri }); };
+  const latest = (from, offs) => { let n = -1; offs.forEach((o, k) => { if (addDays(from, o) <= day) n = k; }); return n; };
+  // 1. 导游词分段复习
+  for (const d of days) {
+    if (d >= day) break;
+    const it = (T[d] || []).find(x => x.id === 'tour');
+    if (!it || !isDone(d, 'tour') || day > ex.interview) continue;
+    const n = latest(d, RV_TOUR); if (n < 0) continue;
+    if (RV_TOUR.slice(n).some((_, k) => doneBefore(`rv:t:${d}:${n + k}`))) continue;
+    const sg = sightById(it.l.sight), seg = it.l.from === it.l.to ? `第 ${it.l.from} 段` : `第 ${it.l.from}–${it.l.to} 段`;
+    push(`rv:t:${d}:${n}`, `复习${sg ? sg.name : ''}${seg}：不看稿讲一遍并录音 —— ${diffDays(d, day)} 天前学的`, 5,
+      { tab: 'practice', mode: 'tour', sight: it.l.sight, from: it.l.from, to: it.l.to }, null, [n, -diffDays(d, day)]);
+  }
+  // 1b. 学完的景点每 30 天整篇讲一遍
+  for (const sg of DATA.sights || []) {
+    const ds = days.filter(d => (T[d] || []).some(x => x.id === 'tour' && x.l && x.l.sight === sg.id));
+    if (!ds.length) continue;
+    const last = ds[ds.length - 1];
+    if (last >= day || !ds.some(d => isDone(d, 'tour')) || day > ex.interview) continue;
+    const k = Math.floor(diffDays(last, day) / 30); if (k < 1) continue;
+    push(`rv:s:${sg.id}:${k}`, `整篇复习${sg.name}：脱稿讲完整篇并录音 —— 每月讲一遍，保持熟练`, 10, { tab: 'practice', mode: 'tour', sight: sg.id, full: 1 });
+  }
+  // 2. 笔试章节复习
+  const units = {};
+  for (const d of days) { const it = (T[d] || []).find(x => x.id === 'written'); if (!it) continue; const k = it.t.split('：')[0]; (units[k] = units[k] || { days: [], it }).days.push(d); }
+  for (const [name, u] of Object.entries(units)) {
+    const first = u.days[0], last = u.days[u.days.length - 1];
+    if (last >= day || !u.days.some(d => isDone(d, 'written')) || day > ex.written) continue;
+    const n = latest(last, RV_WRITTEN); if (n < 0) continue;
+    if (RV_WRITTEN.slice(n).some((_, k) => doneBefore(`rv:w:${first}:${n + k}`))) continue;
+    push(`rv:w:${first}:${n}`, `复习${name.replace(/^第 \d+ 周 ?/, '')}：做 20 道这几章的题，错题进错题本 —— ${diffDays(last, day)} 天前学完，想不起来的再翻考点`, 20,
+      { tab: 'practice', mode: 'bank' }, u.it.docs, [n, -diffDays(last, day)]);
+  }
+  // 3. 考前 6 周每周一次整卷、一次模拟面试
+  for (const [kind, date, re, t, m, l] of [
+    ['w', ex.written, /整卷/, '整卷模拟：做一套笔试整卷，限时 90 分钟', 90, { tab: 'practice', mode: 'bank' }],
+    ['i', ex.interview, /模拟面试/, '模拟面试一次：37 分钟 10 道题，按考场顺序', 40, { tab: 'practice', mode: 'mock' }]]) {
+    for (let w = 6; w >= 1; w--) {
+      const a = addDays(date, -7 * w), b = addDays(a, 6);
+      if (day < a || day > b) continue;
+      const planned = days.some(d => d >= a && d <= b && (T[d] || []).some(x => re.test(x.t)));
+      const key = `rv:m:${kind}:${a}`;
+      if (!planned && !Object.keys(S.checkins).some(d => d >= a && d < day && S.checkins[d][key])) out.push({ id: key, g: '复习', t: t + ' —— 考前 6 周每周一次', m, l });
+    }
+  }
+  // 每类限量：今天已经打勾的保留；没做的按「间隔短的、学得近的」优先
+  const cap = (pre, n) => {
+    const all = out.filter(it => it.id.startsWith(pre)), keep = all.filter(it => isDone(day, it.id));
+    const rest = all.filter(it => !isDone(day, it.id)).sort((a, b) => a.pri[0] - b.pri[0] || b.pri[1] - a.pri[1]);
+    const ok = new Set(keep.concat(rest.slice(0, Math.max(0, n - keep.length))));
+    out.later = (out.later || 0) + all.length - ok.size;
+    return it => !it.id.startsWith(pre) || ok.has(it);
+  };
+  const ft = cap('rv:t:', RV_CAP.t), fw = cap('rv:w:', RV_CAP.w), later = out.later;
+  const res = out.filter(ft).filter(fw); res.later = later;
+  return res;
+}
+/** 卡片和错题的复习入口：今天到期多少张 */
+function renderSrsHints(box) {
+  const q = srsDue('qa'), nm = srsDue('num'), mis = dueMistakes().length;
+  const row = (href, title, sub) => h('a', { class: 'hint-row', href }, h('span', { class: 'grow' }, h('b', null, title), sub ? h('div', { class: 'sub' }, sub) : null), h('span', { class: 'go' }, '去复习 ›'));
+  if (mis) add(box, row('#/mistakes?review=1', `错题 ${mis} 道到期`));
+  if (q.ids.length) add(box, row('#/practice/qa?p=due', `问答卡 ${q.ids.length} 张到期`, q.total > q.ids.length ? `另有 ${q.total - q.ids.length} 张明天再复习` : '先听问题开口答，再看答案'));
+  if (nm.ids.length) add(box, row('#/practice/num?p=due', `数字卡 ${nm.ids.length} 张到期`, nm.total > nm.ids.length ? `另有 ${nm.total - nm.ids.length} 张明天再复习` : ''));
+  return mis + q.ids.length + nm.ids.length;
 }
 /** 连续打卡天数：今天有勾就从今天往前数，否则从昨天往前数 */
 function streakDays(day) {
@@ -1552,6 +1682,8 @@ function practiceQa(page, q) {
   add(page, backLink(q.p != null ? '#/practice/qa' : '#/practice', q.p != null ? '选部分' : '练习'));
   if (q.p == null) {
     add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '问答卡')));
+    const due = srsDue('qa').ids.length;
+    if (due) add(page, h('a', { class: 'btn primary block', href: '#/practice/qa?p=due', style: 'margin-bottom:10px' }, `今天要复习 ${due} 张`));
     add(page, h('a', { class: 'btn soft block', href: '#/practice/qa?p=0', style: 'margin-bottom:10px' }, '从全部问答卡随机抽 10 张'));
     const dk = Object.entries(S.cards).filter(([k, v]) => v === 'dontknow' && !k.startsWith('num:')).length; // 数字卡：num: 开头的不算问答卡
     if (dk) add(page, h('a', { class: 'btn block', href: '#/practice/qa?p=dk', style: 'margin-bottom:14px' }, `只练标了「不会」的 ${dk} 张`));
@@ -1564,7 +1696,11 @@ function practiceQa(page, q) {
     return;
   }
   let deck, part, title;
-  if (q.p === '0') { deck = shuffle(DATA.parts.flatMap(p => partCards(p).map(c => ({ ...c, part: p })))).slice(0, 10); title = '随机 10 张'; }
+  if (q.p === 'due') { // 今天按记忆曲线到期的卡
+    const byId = {}; DATA.parts.forEach(p => partCards(p).forEach(c => { byId[c.id] = { ...c, part: p }; }));
+    deck = srsDue('qa').ids.map(id => byId[id]).filter(Boolean); title = '今天要复习的问答卡';
+  }
+  else if (q.p === '0') { deck = shuffle(DATA.parts.flatMap(p => partCards(p).map(c => ({ ...c, part: p })))).slice(0, 10); title = '随机 10 张'; }
   else if (q.p === 'dk') { deck = DATA.parts.flatMap(p => partCards(p).filter(c => S.cards[c.id] === 'dontknow').map(c => ({ ...c, part: p }))); title = '标了「不会」的卡'; }
   else {
     part = partByNum(q.p); if (!part) { location.hash = '#/practice/qa'; return; }
@@ -1574,7 +1710,7 @@ function practiceQa(page, q) {
     if (f) deck = deck.slice(f - 1, t || deck.length);
   }
   add(page, h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title', style: 'font-size:22px' }, title), h('div', { class: 'sub' }, `${deck.length} 张` + (q.f ? `（第 ${q.f}${q.t && q.t !== q.f ? '–' + q.t : ''} 张）` : '')))));
-  if (!deck.length) { add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('span', { html: ART_EMPTY }), h('p', null, '这里还没有卡片。')))); return; }
+  if (!deck.length) { add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('span', { html: ART_EMPTY }), h('p', null, q.p === 'due' ? '今天要复习的问答卡都复习完了。' : '这里还没有卡片。')))); return; }
   let order = deck, i = 0;
   const holder = h('div');
   const ctrl = h('div', { class: 'row', style: 'margin:0 0 12px' },
@@ -1737,7 +1873,7 @@ function renderMistakes(page, q) {
   add(page, tabs);
   if (misView === 'mastered') {
     const list = filt(mastered);
-    if (!list.length) add(page, emptyCard('还没有掌握的错题。连续答对 3 次就会出现在这里。'));
+    if (!list.length) add(page, emptyCard('还没有掌握的错题。隔 1、3、7、15、30、60 天各答对一次，就会出现在这里。'));
     list.forEach(m => page.appendChild(mistakeItem(m, true)));
     return;
   }
@@ -1789,7 +1925,7 @@ function mistakeItem(m, isMastered) {
   const [dc, dl] = dueLabel(m);
   return h('div', { class: 'mis' },
     h('div', { class: 'row' }, h('span', { class: 'tag gold' }, m.subject), isMastered ? h('span', { class: 'tag green' }, '已掌握') : h('span', { class: dc }, dl),
-      h('span', { class: 'grow' }), h('span', { class: 'dots', 'aria-label': `连续答对 ${m.correct_streak} 次` }, [0, 1, 2].map(k => h('i', { class: k < m.correct_streak ? 'on' : '' })))),
+      h('span', { class: 'grow' }), h('span', { class: 'dots', 'aria-label': `连续答对 ${m.correct_streak} 次` }, [0, 1, 2, 3, 4, 5].map(k => h('i', { class: k < m.correct_streak ? 'on' : '' })))),
     h('div', { class: 'q', style: 'cursor:pointer', onclick: e => { if (!e.target.closest('.rw,button')) toggle(); } }, tx(m.question)), detail, acts);
 }
 function mistakeForm(page) {
@@ -1835,14 +1971,14 @@ function mistakeReview(page, list) {
       m.note ? h('div', { class: 'a' }, h('div', { class: 'sub' }, m.source === 'card' ? '来源' : '为什么错'), tx(m.note)) : null);
     const judge = h('div', { class: 'judge', hidden: true },
       h('button', { class: 'btn rec', onclick: () => { reviewMistake(m, false); done.n++; queue.shift(); next(); } }, '答错'),
-      h('button', { class: 'btn green', onclick: () => { reviewMistake(m, true); done.n++; done.ok++; queue.shift(); if (m.mastered) toast('连续答对 3 次，已掌握'); next(); } }, '答对'));
+      h('button', { class: 'btn green', onclick: () => { reviewMistake(m, true); done.n++; done.ok++; queue.shift(); if (m.mastered) toast('60 天后还记得，已掌握'); next(); } }, '答对'));
     const show = h('button', { class: 'btn primary block', style: 'margin-top:12px' }, '看答案');
     show.addEventListener('click', () => { ans.hidden = false; judge.hidden = false; show.hidden = true; });
     const card = m.card_id ? DATA.parts.flatMap(p => partCards(p)).find(c => c.id === m.card_id) : null;
     const qEl = h('div', { class: 'q' }, tx(m.question));
     add(holder, h('div', { class: 'qa-card review' },
       h('div', { class: 'row' }, h('span', { class: 'tag red' }, `还剩 ${queue.length} 道`), h('span', { class: 'tag gold' }, m.subject), h('span', { class: 'grow' }),
-        h('span', { class: 'dots' }, [0, 1, 2].map(k => h('i', { class: k < m.correct_streak ? 'on' : '' })))),
+        h('span', { class: 'dots' }, [0, 1, 2, 3, 4, 5].map(k => h('i', { class: k < m.correct_streak ? 'on' : '' })))),
       qEl,
       card ? h('div', { class: 'acts' }, speakBtn('朗读英文问题', () => card.qen, undefined, undefined, () => qEl)) : null,
       show, ans, judge));
@@ -2014,6 +2150,7 @@ async function boot() {
     $('#view').innerHTML = '<div class="page"><div class="card"><div class="empty"><p>数据没有加载出来，联网后刷新一下。</p></div></div></div>';
     return;
   }
+  srsMigrate();
   route();
   updatePill();
   setTimeout(cleanOldCache, 8000);
