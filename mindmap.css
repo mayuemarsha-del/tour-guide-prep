@@ -102,3 +102,10 @@
 .mm-p-dl{font-size:14px;color:var(--muted);margin-right:2px}
 .mm-p-docs a{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-size:14px;font-weight:600;text-decoration:none}
 .mm-p-d.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+/* 知识点卡片里的要学内容 */
+.mm-p-ex{margin:10px 8px 0 0;background:var(--surface2);border-radius:12px;padding:10px 12px}
+.mm-p-exh{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-bottom:4px}
+.mm-p-exh a{color:var(--fg);font-weight:600;text-decoration:none;white-space:nowrap}
+.mm-p-ex .dv-text.ocr{background:transparent;box-shadow:none;padding:0;font-size:15px;line-height:1.65}
+.mm-p-ex .dv-text.ocr .th{font-size:15px}
+.mm-p-ex .dv-text.ocr h3{font-size:16px;margin:4px 0 6px}

@@ -189,6 +189,58 @@
         h('span', { class: 'grow' }, c.t), h('span', { class: 'go' }, `第 ${c.p} 页`))))));
   }
 
+  /* 知识地图用：从文字版里取出某个知识点那一段正文。
+     先在指定页（和下一页）里找标签或标题含这个知识点名字的一段；找不到时用名字里的关键词再找；还找不到就给这一页开头。
+     返回一个元素（来自构建时清理过的文字版），没有文字版时返回 null。 */
+  const parsed = new Map();
+  async function docDom(id) {
+    if (parsed.has(id)) return parsed.get(id);
+    const idx = await loadIndex(), d = idx.docs[id];
+    if (!d || !d.th || !d.ocr) return null;
+    const html = await gunzipText(await fetchDec(`docs/${id}/t.enc?h=${d.th}`));
+    const box = document.createElement('div'); box.innerHTML = html;
+    parsed.set(id, box);
+    return box;
+  }
+  const norm = t => String(t || '').replace(/[\s·、，。：:（）()“”"'‘’《》\-—]/g, '');
+  window.docExcerpt = async function (id, page, title) {
+    const box = await docDom(id);
+    if (!box) return null;
+    const secs = [page, page + 1, page + 2, page + 3, page - 1].map(p => box.querySelector(`section[data-p="${p}"]`)).filter(Boolean);
+    if (!secs.length) return null;
+    const full = norm(title);
+    const keys = [full].concat(String(title).replace(/^\d+\.\s*/, '').split(/[、和与及（）()，,\s]+/).map(norm).filter(k => k.length >= 3 && k !== full));
+    const level = t => /^第.{1,4}章/.test(t) ? 1 : /^第.{1,4}节/.test(t) ? 2 : 3;
+    const out = h('div', { class: 'dv-text ocr mm-ex' });
+    // 标题：带上后面的内容，跨页也接着取，遇到同级或更高一级的标题为止
+    const fromHeading = hd => {
+      const lv = level(hd.textContent.trim());
+      out.appendChild(hd.cloneNode(true));
+      let n = hd, count = 0, chars = 0;
+      const next = el => el.nextElementSibling || (el.parentElement && el.parentElement.matches('section') && el.parentElement.nextElementSibling ? el.parentElement.nextElementSibling.firstElementChild : null);
+      while ((n = next(n)) && count < 24 && chars < 1800) {
+        if (n.matches('.dv-pgh')) continue;
+        if (n.matches('h3') && level(n.textContent.trim()) <= lv) break;
+        out.appendChild(n.cloneNode(true)); count++; chars += n.textContent.length;
+      }
+    };
+    // 第一轮：表格类别或标题里含知识点名字（先全名，再名字里的词）
+    for (const key of keys) {
+      for (const sec of secs) {
+        const rows = [...sec.querySelectorAll('.tr')].filter(r => norm((r.querySelector('.th') || {}).textContent).includes(key));
+        if (rows.length) { rows.slice(0, 3).forEach(r => out.appendChild(r.cloneNode(true))); return out; }
+        const hd = [...sec.querySelectorAll('h3')].find(x => norm(x.textContent).includes(key));
+        if (hd) { fromHeading(hd); return out; }
+      }
+    }
+    // 第二轮：正文段落以全名开头
+    for (const sec of secs) {
+      const p = [...sec.querySelectorAll('p')].find(x => norm(x.textContent).startsWith(full));
+      if (p) { const r = p.closest('.tr'); out.appendChild((r || p).cloneNode(true)); let n = (r || p).nextElementSibling, k = 0; while (n && k < 3 && !n.matches('h3')) { out.appendChild(n.cloneNode(true)); n = n.nextElementSibling; k++; } return out; }
+    }
+    return null; // 找不到就不猜，免得显示错的内容
+  };
+
   /* 进网页后空闲时，把考点和笔记的文字版先下载到手机里（离线缓存），打开时不用等 */
   const PREFETCH = ['a904fb81d495', '8a6afe511354', '3a957864d6cc', '556050c3e923', 'f341bff50e12', '69d26bd1381a', 'e7adfa56ad2f', '4c95dea51f66'];
   setTimeout(async () => {

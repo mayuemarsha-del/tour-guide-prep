@@ -396,13 +396,32 @@
       const link = src.l ? h('a', { class: 'btn primary sm', href: linkHash(src.l) }, src.l.tab === 'practice' ? '去练 ›' : '看计划 ›') : null;
       const docs = n.docs && n.docs.length ? h('div', { class: 'mm-p-docs' }, h('span', { class: 'mm-p-dl' }, '看资料'), n.docs.map(([label, href]) => h('a', { href }, label))) : null;
       const showD = src.d && (MM.detail || !own);
+      // 直接显示要学的内容：从考点/笔记文字版里取出这个知识点那一段（docs.js 的 docExcerpt），笔记优先
+      let exBox = null;
+      const refs = (n.docs || []).map(([label, href]) => { const mm = /#\/doc\/(\w+)\?(?:.*&)?p=(\d+)/.exec(href); return mm ? { label, id: mm[1], p: +mm[2] } : null; }).filter(Boolean);
+      if (refs.length && window.docExcerpt && S.code && !(n.c && n.c.length)) { // 只给最细一级的知识点取（上一级的看下面各个知识点）
+        exBox = h('div', { class: 'mm-p-ex' }, h('div', { class: 'sub' }, '正在取要学的内容…'));
+        const sel = MM.sel;
+        (async () => {
+          for (const r of refs.sort((a, b) => (b.label.includes('笔记') ? 1 : 0) - (a.label.includes('笔记') ? 1 : 0))) {
+            let el = null; try { el = await window.docExcerpt(r.id, r.p, n.t); } catch (e) { }
+            if (MM.sel !== sel || !document.body.contains(exBox)) return;
+            if (el) {
+              exBox.innerHTML = '';
+              exBox.append(h('div', { class: 'mm-p-exh' }, h('span', null, `要学的内容 · ${r.label}`), h('a', { href: `#/doc/${r.id}?p=${r.p}` }, '看全文 ›')), el);
+              return;
+            }
+          }
+          exBox.remove(); // 没找到正好对应的一段就不显示，用上面的资料按钮看
+        })();
+      }
       add(panel,
         h('div', { class: 'mm-p-top' },
           h('div', { class: 'grow' }, crumbs ? h('div', { class: 'mm-p-crumb' }, crumbs) : null, h('b', { class: 'mm-p-t' }, n.t)),
           h('button', { type: 'button', class: 'icon-btn mm-p-x', 'aria-label': '关闭说明', onclick: () => { MM.sel = null; layout(); showPanel(); } }, '✕')),
         h('div', { class: 'mm-p-meta' }, h('span', { class: 'mm-p-st st-' + st }, ST_TEXT[st] || ''), span(src) ? h('span', null, span(src)) : null, n.sc ? h('span', null, `占 ${n.sc}`) : null),
         m && m.total ? h('div', { class: 'mm-p-bar' }, h('span', null, `问答卡已会 ${m.know}/${m.total}`), h('i', null, h('b', { style: `width:${m.know / m.total * 100}%` }))) : null,
-        docs,
+        docs, exBox,
         showD ? h('div', { class: 'mm-p-d' + (own ? '' : ' clamp') }, own ? src.d : '什么时候学：' + src.d) : null,
         src.d || link ? h('div', { class: 'mm-p-act' },
           src.d && own ? h('button', { type: 'button', class: 'btn soft sm', 'aria-expanded': String(!!MM.detail), onclick: () => { MM.detail = !MM.detail; showPanel(); } }, MM.detail ? '收起说明 ▴' : '看说明 ▾') : null, link) : null);
