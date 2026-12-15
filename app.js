@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '2ac61a86ae';
+const VER = '6776b7d4c5';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -276,7 +276,7 @@ function pickVoice(lang) {
 }
 if (TTS) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 /* ---------- 录好的朗读音频：手机没有系统朗读（小米自带浏览器等，或有接口但没装语音）时用 ----------
- * 音频由 build_tts.py 用 Mac 语音按句生成，放在 tts/<哈希>.m4a；哈希算法和 build_tts.py 的 cyrb53/key 一致。
+ * 音频由 build_tts.py 用微软神经语音 Ava / 晓晓按句生成，放在 tts/<哈希>.mp3；哈希算法和 build_tts.py 的 cyrb53/key 一致。
  * 单个词（没有空格）先转小写再算，所以点词朗读不分大小写。朗读速度用播放速度实现。 */
 function cyrb53(str, seed = 0) {
   let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
@@ -444,7 +444,7 @@ function playClips(text, lang, map, finish) {
     const go = miss => { if (moved || sess.dead) return; moved = true; if (miss) sess.miss++; next(); };
     AUD.onended = () => go(false);
     AUD.onerror = () => go(true);
-    AUD.src = 'tts/' + ttsKey(lang, sen.t) + '.m4a';
+    AUD.src = 'tts/' + ttsKey(lang, sen.t) + '.mp3';
     AUD.playbackRate = AUD.defaultPlaybackRate = lang.startsWith('zh') ? 1 : S.rate;
     light(sen.s, sen.s + sen.t.length);
     const p = AUD.play();
@@ -789,6 +789,11 @@ class Recorder {
     if (this.chunks.length) { blob = new Blob(this.chunks, { type: (this.mr && this.mr.mimeType) || 'audio/mp4' }); url = URL.createObjectURL(blob); }
     if (activeRec === this) activeRec = null;
     this.result = { url, blob, duration, transcript: this.text(), recognized: this.recognize && !this.srError, srError: this.srError, pauses: findPauses(this.levels) };
+    // 浏览器自带识别用不了（安卓连不上谷歌）：用手机本地的 Whisper 识别录音（asr.js），识别出来就当作正常结果
+    if (!this.result.recognized && blob && window.asrTranscribe) {
+      const t = await window.asrTranscribe(blob, this.lang);
+      if (t != null) Object.assign(this.result, { transcript: t, recognized: true, srError: null, asr: true });
+    }
     return this.result;
   }
 }
@@ -933,7 +938,7 @@ function recPanel(opts) {
     try {
       await rec.start();
       btn.classList.add('on'); setBtnLabel(btn, '停止');
-      if (!SR) live.textContent = '这台设备不支持自动评价，可以回放自己听';
+      if (!SR) live.textContent = window.asrTranscribe ? '停止后在手机上识别，再给出评价' : '这台设备不支持自动评价，可以回放自己听';
     } catch (e) {
       el.innerHTML = ''; el.append(h('div', { class: 'err' }, e.message));
       rec = null;
