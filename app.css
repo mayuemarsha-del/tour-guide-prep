@@ -542,3 +542,10 @@ a.speed-pill{text-decoration:none}
 .tc-k{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:1px}
 .tc-v p{margin:0}
 .iv-e4{background:var(--c-aqua)}
+/* 管理账号 */
+.adm-row .grow{min-width:0}
+.adm-row .sub{font-size:13px;margin-top:2px}
+.adm-new{margin-top:18px}
+.adm-new h3{font-size:16px;margin:0 0 10px}
+.adm-msg{margin-top:12px}
+.adm-msg .info b{font-family:var(--en);user-select:all}

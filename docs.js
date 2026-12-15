@@ -88,11 +88,11 @@
   function lockedCard(page, err) {
     const msg = {
       missing: '资料还没有生成，等下次更新网页后再来。',
-      badcode: '口令和资料对不上：资料是用另一个口令加密的，换成正确的同步口令再试。',
+      badcode: '资料钥匙和资料对不上，请退出后重新登录；还不行请管理员重置一次密码。',
       offline: '连不上网络。看过的页会存在手机里，没看过的页要联网才能打开。',
-      nocrypto: '这个浏览器不支持解密，请用 iPhone 或 iPad 的 Safari 打开。'
+      nocrypto: '这个浏览器不支持解密，请换手机自带浏览器或 Chrome、Safari 打开。'
     }[err] || '资料打开失败：' + err;
-    add(page, h('div', { class: 'card bank-lock' }, h('b', null, err === 'badcode' ? '口令不匹配' : '暂时打不开'), h('p', { class: 'sub' }, msg)));
+    add(page, h('div', { class: 'card bank-lock' }, h('b', null, err === 'badcode' ? '钥匙不匹配' : '暂时打不开'), h('p', { class: 'sub' }, msg)));
   }
 
   function back() { if (history.length > 1) history.back(); else location.hash = '#/plan'; }
@@ -100,9 +100,9 @@
   window.docRoute = async function (page, id, q) {
     add(page, h('a', { class: 'back', href: 'javascript:void 0', onclick: e => { e.preventDefault(); back(); } }, '‹ ', '返回'));
     if (!S.code) {
-      add(page, h('div', { class: 'card bank-lock' }, h('b', null, '输入口令后可看'),
-        h('p', { class: 'sub' }, '资料是加密的，要在这台设备上输入同步口令才能打开。'),
-        h('button', { class: 'btn primary', onclick: () => { S.localOnly = false; store.set('localOnly', false); route(); } }, '输入口令')));
+      add(page, h('div', { class: 'card bank-lock' }, h('b', null, '这个账号还没有资料钥匙'),
+        h('p', { class: 'sub' }, '请退出后重新登录；还不行就请管理员给你重置一次密码。'),
+        h('button', { class: 'btn primary', onclick: () => logout(false) }, '退出登录')));
       return;
     }
     const wait = h('div', { class: 'sub', style: 'padding:24px 0' }, '正在打开…');

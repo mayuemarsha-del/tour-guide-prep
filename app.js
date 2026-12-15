@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '87a5e15209';
+const VER = '1f431e5576';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -93,8 +93,10 @@ const CHEERS = ['今天的份做完了，好好休息一下。', '一步一步�
 /* ================================================================ 状态 */
 let DATA = null, PAGES = null;
 const S = {
-  code: store.get('code', null),
-  localOnly: store.get('localOnly', false),
+  code: store.get('code', null),            // 资料钥匙：登录时用自己的密码解开，用来解密题库和资料
+  tok: store.get('tok', null),              // 登录令牌：同步数据时带上，云端按它认出是哪个账号
+  user: store.get('user', null),            // 当前账号的用户名
+  admin: store.get('admin', false),         // 是否管理员（能开账号）
   checkins: store.get('checkins', {}),       // {day: {itemId: true/false}}
   mistakes: store.get('mistakes', {}),       // {id: 错题}
   cards: store.get('cards', {}),             // {cardId: 'know'|'dontknow'}
@@ -152,7 +154,7 @@ async function rpc(fn, args, code) {
     res = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST', signal: ctl.signal,
       headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_code: code || S.code, ...args })
+      body: JSON.stringify({ p_code: code === false ? undefined : (code || S.tok), ...args }) // 登录时不带令牌
     });
   } catch (e) { throw new RpcError('network', '网络不通'); } finally { clearTimeout(tm); }
   const text = await res.text();
@@ -160,11 +162,12 @@ async function rpc(fn, args, code) {
   if (res.ok) return body;
   const msg = (body && (body.message || body.hint)) || text || String(res.status);
   if (/bad code/.test(msg)) throw new RpcError('badcode', msg, res.status);
+  if (/bad login|locked|bad old password|password length|bad username|user exists|no user|not admin|cannot delete self/.test(msg)) throw new RpcError(msg.match(/bad login|locked|bad old password|password length|bad username|user exists|no user|not admin|cannot delete self/)[0], msg, res.status);
   if (res.status === 404 || (body && body.code === 'PGRST202')) throw new RpcError('missing', msg, res.status);
   if (res.status >= 500 || res.status === 429 || res.status === 0) throw new RpcError('network', msg, res.status);
   throw new RpcError('invalid', msg, res.status);
 }
-const canSync = () => !!S.code;
+const canSync = () => !!S.tok;
 function enqueue(fn, args, key) {
   if (key) S.queue = S.queue.filter(op => op.key !== key);
   S.queue.push({ fn, args, key });
@@ -244,10 +247,11 @@ function updatePill() {
   p.onclick = () => { pull(); toast('正在重新同步'); };
 }
 function logout(bad) {
-  S.code = null; store.set('code', null);
-  S.localOnly = false; store.set('localOnly', false);
+  if (!bad && S.tok) rpc('exam_logout', {}).catch(() => { });
+  S.code = null; S.tok = null; S.admin = false;
+  ['code', 'tok', 'admin', 'docKey', 'bankKey'].forEach(k => store.set(k, null));
   closeSheet();
-  if (bad) toast('口令已失效，请重新输入');
+  if (bad) toast('登录已失效，请重新登录');
   route();
 }
 window.addEventListener('online', () => { S.offline = false; pull(); });
@@ -1054,7 +1058,7 @@ function route(soft) {
   const tab = isDoc ? 'plan' : TABS.some(t => t[0] === seg[0]) ? seg[0] : 'today';
   renderTabs(tab);
   const view = $('#view');
-  if (!S.code && !S.localOnly) { view.innerHTML = ''; view.appendChild(renderGate()); return; }
+  if (!S.tok) { view.innerHTML = ''; view.appendChild(renderGate()); return; }
   if (soft && tab === 'practice' && seg.length > 1) return; // 练习进行中不重绘
   if (!soft && tab === 'mistakes') misView = 'list';
   const keepScroll = soft && key === lastRouteKey ? window.scrollY : 0;
@@ -1074,37 +1078,145 @@ window.addEventListener('hashchange', () => route());
 document.addEventListener('focusin', e => { if (e.target.matches('input[type=text],input[type=password],textarea')) document.body.classList.add('kb'); });
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches('input[type=text],input[type=password],textarea')) document.body.classList.remove('kb'); }, 50));
 
-/* ---------- 口令 ---------- */
+/* ---------- 登录 ----------
+ * 账号由管理员在「设置 > 管理账号」里开。资料钥匙（解密题库和资料用）用每个人自己的密码加密后存在云端，
+ * 登录时在手机上解开；云端只存加密后的钥匙。 */
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function wrapKeyOf(user, pass) { // 由用户名和密码算出加密钥匙用的密钥
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('tgp-wrap:' + user), iterations: 200000 }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function wrapSecret(secret, user, pass) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await wrapKeyOf(user, pass), new TextEncoder().encode(secret)));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+  return b64(out);
+}
+async function unwrapSecret(wrap, user, pass) {
+  const u8 = unb64(wrap);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.slice(0, 12) }, await wrapKeyOf(user, pass), u8.slice(12)));
+}
+const LOGIN_ERR = { 'bad login': '用户名或密码不对', locked: '输错次数太多，15 分钟后再试', network: '连不上网络，请稍后再试' };
 function renderGate() {
-  const input = h('input', { type: 'password', autocomplete: 'current-password', placeholder: '口令', 'aria-label': '口令', enterkeyhint: 'go' });
+  const name = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: '用户名', 'aria-label': '用户名', enterkeyhint: 'next' });
+  const input = h('input', { type: 'password', autocomplete: 'current-password', placeholder: '密码', 'aria-label': '密码', enterkeyhint: 'go', style: 'margin-top:10px' });
+  if (S.user) name.value = S.user;
   const err = h('div', { class: 'err', role: 'alert' });
-  const go = h('button', { type: 'submit', class: 'btn primary block', style: 'margin-top:14px' }, '进入');
+  const go = h('button', { type: 'submit', class: 'btn primary block', style: 'margin-top:14px' }, '登录');
   const form = h('form', {
     onsubmit: async e => {
       e.preventDefault();
-      const code = input.value.trim();
-      if (!code) { err.textContent = '请输入口令'; return; }
-      go.disabled = true; go.textContent = '正在验证'; err.textContent = '';
+      const user = name.value.trim().toLowerCase(), pass = input.value;
+      if (!user || !pass) { err.textContent = '请输入用户名和密码'; return; }
+      go.disabled = true; go.textContent = '正在登录'; err.textContent = '';
       try {
-        await rpc('exam_get_checkins', { p_from: '2027-01-01', p_to: '2027-01-01' }, code);
-        S.code = code; store.set('code', code); S.localOnly = false; store.set('localOnly', false);
+        const r = await rpc('exam_login', { p_username: user, p_password: pass }, false);
+        let secret = null;
+        if (r.key_wrap) { try { secret = await unwrapSecret(r.key_wrap, r.username, pass); } catch (x) { secret = null; } }
+        else if (r.admin) { // 管理员第一次登录：原来的口令就是资料钥匙，用密码加密后存上去
+          secret = pass;
+          try { await rpc('exam_set_key_wrap', { p_key_wrap: await wrapSecret(pass, r.username, pass) }, r.token); } catch (x) { }
+        }
+        if (S.user && S.user !== r.username) { // 这台设备换了人：上一个人的打卡、错题不留给下一个人
+          S.checkins = {}; S.mistakes = {}; S.cards = {}; S.queue = []; S.flags = {};
+        }
+        const fresh = !S.user; // 这台设备第一次登录：本机已有的记录补传上去
+        S.tok = r.token; S.user = r.username; S.admin = !!r.admin; S.code = secret;
+        store.set('tok', S.tok); store.set('user', S.user); store.set('admin', S.admin); store.set('code', S.code);
+        ['localOnly', 'docKey', 'bankKey'].forEach(k => store.set(k, null));
         input.blur();
-        // 本机已有的记录补传上去
-        for (const [day, items] of Object.entries(S.checkins)) for (const [id, done] of Object.entries(items)) if (done) S.queue.push({ fn: 'exam_set_checkin', args: { p_day: day, p_item: id, p_done: true }, key: `ck:${day}:${id}` });
-        for (const m of Object.values(S.mistakes)) saveMistake(m);
+        if (fresh) {
+          for (const [day, items] of Object.entries(S.checkins)) for (const [id, done] of Object.entries(items)) if (done) S.queue.push({ fn: 'exam_set_checkin', args: { p_day: day, p_item: id, p_done: true }, key: `ck:${day}:${id}` });
+          for (const m of Object.values(S.mistakes)) saveMistake(m);
+        }
         saveState();
         route(); pull();
       } catch (ex) {
-        err.textContent = ex.kind === 'badcode' ? '口令不对，再试一次' : ex.kind === 'network' ? '连不上网络，请稍后再试' : '验证失败：' + ex.message;
-      } finally { go.disabled = false; go.textContent = '进入'; }
+        err.textContent = LOGIN_ERR[ex.kind] || '登录失败：' + ex.message;
+      } finally { go.disabled = false; go.textContent = '登录'; }
     }
-  }, h('label', { class: 'f' }, '口令'), input, err, go);
+  }, name, input, err, go);
   return h('div', { class: 'gate' },
     h('div', { class: 'logo', html: '<svg viewBox="0 0 64 64"><rect width="64" height="64" fill="#111"/><path d="M19 19h26l6 5H13z" fill="#fff" opacity=".9"/><text x="32" y="50" font-size="28" text-anchor="middle" fill="#fff" font-weight="600">导</text></svg>' }),
     h('h1', null, '北京英文导游备考'),
-    h('p', { class: 'sub' }, '输入口令后，打卡和错题会在你的 iPhone 和 iPad 之间同步。每台设备只需输入一次。'),
     form,
-    h('button', { type: 'button', class: 'btn ghost block', style: 'margin-top:8px', onclick: () => { S.localOnly = true; store.set('localOnly', true); route(); } }, '先不同步，只存在这台设备'));
+    h('p', { class: 'sub', style: 'margin-top:14px;text-align:center' }, '没有账号请找管理员开通'));
+}
+
+/* 改密码：资料钥匙用新密码重新加密一起保存；其他设备要重新登录 */
+function openPassword() {
+  const old = h('input', { type: 'password', autocomplete: 'current-password', placeholder: '原密码', 'aria-label': '原密码' });
+  const nw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: '新密码，至少 6 位', 'aria-label': '新密码', style: 'margin-top:10px' });
+  const err = h('div', { class: 'err', role: 'alert' });
+  const go = h('button', { type: 'submit', class: 'btn primary block', style: 'margin-top:14px' }, '保存');
+  openSheet(h('form', {
+    onsubmit: async e => {
+      e.preventDefault();
+      if (nw.value.length < 6) { err.textContent = '新密码至少 6 位'; return; }
+      go.disabled = true; err.textContent = '';
+      try {
+        const wrap = S.code ? await wrapSecret(S.code, S.user, nw.value) : null;
+        await rpc('exam_change_password', { p_old: old.value, p_new: nw.value, p_key_wrap: wrap });
+        closeSheet(); toast('密码已修改');
+      } catch (ex) {
+        err.textContent = ex.kind === 'bad old password' ? '原密码不对' : ex.kind === 'badcode' ? '登录已失效，请重新登录' : ex.kind === 'network' ? LOGIN_ERR.network : '没有改成：' + ex.message;
+      } finally { go.disabled = false; }
+    }
+  }, h('h2', null, '修改密码'), old, nw, err, go, h('button', { type: 'button', class: 'btn block', style: 'margin-top:8px', onclick: closeSheet }, '取消')));
+}
+
+/* 管理账号：只有管理员看得到。新建账号、重置密码时，在这台手机上用对方的密码加密资料钥匙再上传 */
+const randPass = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+async function openAdmin() {
+  const list = h('div', { class: 'set-group' }, h('div', { class: 'set-row' }, h('span', { class: 'muted' }, '正在读取…')));
+  const msg = h('div', { class: 'adm-msg', role: 'status' });
+  const name = h('input', { type: 'text', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: '用户名：小写字母、数字', 'aria-label': '新用户名' });
+  const pass = h('input', { type: 'text', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', 'aria-label': '初始密码', style: 'margin-top:10px' });
+  pass.value = randPass();
+  const showPass = (u, p) => { msg.innerHTML = ''; add(msg, h('div', { class: 'info' }, '账号 ', h('b', null, u), '，密码 ', h('b', null, p), '。发给对方，登录后可在设置里改密码。')); };
+  const save = async (user, p, create) => {
+    if (!S.code) throw new Error('这台设备没有资料钥匙，请退出后重新登录再开账号');
+    await rpc('exam_admin_save_user', { p_username: user, p_password: p, p_key_wrap: await wrapSecret(S.code, user, p), p_create: create });
+  };
+  const ERR = { 'bad username': '用户名只能用 2–20 位小写字母、数字或下划线', 'password length': '密码要 6–64 位', 'user exists': '这个用户名已经有了', 'not admin': '只有管理员能管理账号', badcode: '登录已失效，请重新登录', network: LOGIN_ERR.network };
+  const fail = ex => { msg.innerHTML = ''; add(msg, h('div', { class: 'err' }, ERR[ex.kind] || ex.message)); };
+  const load = async () => {
+    let rows;
+    try { rows = await rpc('exam_admin_users', {}); } catch (ex) { list.innerHTML = ''; add(list, h('div', { class: 'set-row' }, h('span', { class: 'err' }, ERR[ex.kind] || ex.message))); return; }
+    list.innerHTML = '';
+    rows.forEach(u => {
+      const row = h('div', { class: 'set-row adm-row' });
+      const fill = () => {
+        row.innerHTML = '';
+        add(row, h('span', { class: 'grow' }, h('b', null, u.username), u.is_admin ? h('span', { class: 'muted' }, ' 管理员') : null,
+          h('div', { class: 'sub' }, u.last_login ? '上次登录 ' + u.last_login.slice(0, 10) : '还没登录过')));
+        add(row, h('button', { class: 'btn sm', onclick: async e => {
+          const p = randPass(); e.currentTarget.disabled = true;
+          try { await save(u.username, p, false); showPass(u.username, p); } catch (ex) { fail(ex); }
+          e.currentTarget.disabled = false;
+        } }, '重置密码'));
+        if (u.username !== S.user) add(row, h('button', { class: 'btn sm', onclick: () => {
+          row.innerHTML = '';
+          add(row, h('div', { class: 'confirm', style: 'width:100%' }, h('span', { class: 'grow' }, `删除 ${u.username} 和他的全部记录？`),
+            h('button', { class: 'btn danger sm', onclick: async () => { try { await rpc('exam_admin_delete_user', { p_username: u.username }); load(); } catch (ex) { fail(ex); fill(); } } }, '删除'),
+            h('button', { class: 'btn sm', onclick: fill }, '取消')));
+        } }, '删除'));
+      };
+      fill(); list.appendChild(row);
+    });
+  };
+  const go = h('button', { type: 'submit', class: 'btn primary block', style: 'margin-top:12px' }, '新建账号');
+  openSheet(h('div', null, h('h2', null, '管理账号'), list,
+    h('form', { class: 'adm-new', onsubmit: async e => {
+      e.preventDefault(); go.disabled = true;
+      const u = name.value.trim().toLowerCase(), p = pass.value.trim();
+      try { await save(u, p, true); showPass(u, p); name.value = ''; pass.value = randPass(); load(); } catch (ex) { fail(ex); }
+      go.disabled = false;
+    } }, h('h3', null, '新建账号'), name, pass, go),
+    msg,
+    h('button', { type: 'button', class: 'btn block', style: 'margin-top:16px', onclick: closeSheet }, '关闭')));
+  load();
 }
 
 /* ---------- 设置 ---------- */
@@ -1117,26 +1229,29 @@ function openSheet(content) {
 function closeSheet() { const w = $('#sheetWrap'); w.hidden = true; w.innerHTML = ''; }
 function openSettings() {
   const body = h('div');
-  const status = !S.code ? '只存在这台设备' : (S.offline || !navigator.onLine) ? '离线，稍后同步' : '已同步';
+  const status = (S.offline || !navigator.onLine) ? '离线，稍后同步' : '已同步';
   const pending = S.queue.length;
   const missing = Object.keys(S.missingFns).length;
   const logoutRow = h('div', { class: 'set-row' });
   const fillLogout = () => {
     logoutRow.innerHTML = '';
-    if (S.code) logoutRow.append(h('span', null, '退出口令'), h('button', { class: 'btn sm', onclick: () => {
+    logoutRow.append(h('span', null, '退出登录'), h('button', { class: 'btn sm', onclick: () => {
       logoutRow.innerHTML = '';
-      logoutRow.append(h('div', { class: 'confirm', style: 'width:100%' }, h('span', { class: 'grow' }, '退出后这台设备不再同步，本机记录保留。'),
+      logoutRow.append(h('div', { class: 'confirm', style: 'width:100%' }, h('span', { class: 'grow' }, '退出后要重新登录才能用。'),
         h('button', { class: 'btn danger sm', onclick: () => logout(false) }, '确认退出'), h('button', { class: 'btn sm', onclick: fillLogout }, '取消')));
     } }, '退出'));
-    else logoutRow.append(h('span', null, '开启同步'), h('button', { class: 'btn primary sm', onclick: () => { S.localOnly = false; store.set('localOnly', false); closeSheet(); route(); } }, '输入口令'));
   };
   fillLogout();
   add(body,
     h('h2', null, '设置'),
     h('div', { class: 'set-group' },
-      h('div', { class: 'set-row' }, h('span', null, '同步'), h('span', { class: 'muted' }, status + (pending ? `，待上传 ${pending} 条` : ''))),
-      S.code ? h('div', { class: 'set-row' }, h('span', null, '立即同步'), h('button', { class: 'btn soft sm', onclick: async e => { e.currentTarget.disabled = true; await pull(); closeSheet(); toast(S.offline ? '还是连不上，稍后会自动再试' : '已同步'); } }, '同步')) : null,
+      h('div', { class: 'set-row' }, h('span', null, '账号'), h('span', { class: 'muted' }, (S.user || '') + (S.admin ? ' · 管理员' : ''))),
+      h('div', { class: 'set-row' }, h('span', null, '密码'), h('button', { class: 'btn soft sm', onclick: openPassword }, '修改')),
+      S.admin ? h('div', { class: 'set-row' }, h('span', null, '账号管理'), h('button', { class: 'btn soft sm', onclick: openAdmin }, '管理账号')) : null,
       logoutRow),
+    h('div', { class: 'set-group' },
+      h('div', { class: 'set-row' }, h('span', null, '同步'), h('span', { class: 'muted' }, status + (pending ? `，待上传 ${pending} 条` : ''))),
+      h('div', { class: 'set-row' }, h('span', null, '立即同步'), h('button', { class: 'btn soft sm', onclick: async e => { e.currentTarget.disabled = true; await pull(); closeSheet(); toast(S.offline ? '还是连不上，稍后会自动再试' : '已同步'); } }, '同步'))),
     missing ? h('div', { class: 'info' }, '错题和卡片状态的云端功能还没开通，先存在这台设备，开通后会自动上传。') : null,
     h('div', { class: 'set-group' },
       h('div', { class: 'set-row' }, h('span', null, '朗读速度'), speedSegFull().lastChild),
@@ -1903,7 +2018,7 @@ async function boot() {
     const m = +today().slice(5, 7), ids = [m, m % 12 + 1].map(x => 'm' + String(x).padStart(2, '0')).concat((DATA.sights || []).map(x => x.id), ['months', 'prep']);
     ids.forEach((id, i) => { if ((DATA.pages || []).some(p => p.id === id)) setTimeout(() => cachedBuf(`p/${id}.json?v=${VER}`).catch(() => { }), i * 300); });
   }, 6000);
-  if (S.code) pull();
+  if (S.tok) pull();
   setInterval(() => { if (S.queue.length && canSync()) flush(); }, 30000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 }

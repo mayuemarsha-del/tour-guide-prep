@@ -95,9 +95,9 @@
     const view = seg[0] || 'home';
     if (!S.code) {
       add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('h1', { class: 'title' }, '笔试题库')),
-        h('div', { class: 'card bank-lock' }, h('b', null, '输入口令后可用'),
-          h('p', { class: 'sub' }, '题库是加密的，要在这台设备上输入同步口令才能打开。'),
-          h('button', { class: 'btn primary', onclick: () => { S.localOnly = false; store.set('localOnly', false); route(); } }, '输入口令')));
+        h('div', { class: 'card bank-lock' }, h('b', null, '这个账号还没有资料钥匙'),
+          h('p', { class: 'sub' }, '请退出后重新登录；还不行就请管理员给你重置一次密码。'),
+          h('button', { class: 'btn primary', onclick: () => logout(false) }, '退出登录')));
       return;
     }
     const hold = h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, '正在打开题库…')));
@@ -111,9 +111,9 @@
       else home(page);
     }).catch(e => {
       page.innerHTML = '';
-      const msg = { missing: '题库还没有生成，等下次更新网页后再来。', badcode: '口令和题库对不上：题库是用另一个口令加密的，换成正确的同步口令再试。', offline: '连不上网络，题库第一次打开需要联网。', nocrypto: '这个浏览器不支持解密，请用 iPhone 或 iPad 的 Safari 打开。' }[e.message] || '题库打开失败：' + e.message;
+      const msg = { missing: '题库还没有生成，等下次更新网页后再来。', badcode: '资料钥匙和题库对不上，请退出后重新登录；还不行请管理员重置一次密码。', offline: '连不上网络，题库第一次打开需要联网。', nocrypto: '这个浏览器不支持解密，请换手机自带浏览器或 Chrome、Safari 打开。' }[e.message] || '题库打开失败：' + e.message;
       add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('h1', { class: 'title' }, '笔试题库')),
-        h('div', { class: 'card bank-lock' }, h('b', null, e.message === 'badcode' ? '口令不匹配' : '暂时打不开'), h('p', { class: 'sub' }, msg)));
+        h('div', { class: 'card bank-lock' }, h('b', null, e.message === 'badcode' ? '钥匙不匹配' : '暂时打不开'), h('p', { class: 'sub' }, msg)));
     });
     return true;
   };
