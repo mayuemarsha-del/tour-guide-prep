@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '4346df2dd4';
+const VER = 'a378fe418c';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -104,6 +104,42 @@ const S = {
   offline: false, missingFns: {}, lastSync: store.get('lastSync', null),
 };
 const saveState = () => { store.set('checkins', S.checkins); store.set('mistakes', S.mistakes); store.set('cards', S.cards); store.set('queue', S.queue); store.set('flags', S.flags); };
+
+/* ================================================================ 本机文件缓存
+ * 内容不会变的文件（地址带版本号 ?v= 或校验值 ?h=）下载一次就存进 IndexedDB，之后直接从手机里读。
+ * 不依赖离线缓存（有的手机浏览器不支持或会清掉），国内访问 GitHub 慢时也不用每次等网络。
+ * 换版本后旧版本的 data/pages/dict 在启动时删掉，资料文件按校验值存，内容不变就一直复用。 */
+const IDBC = (() => {
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('guide-cache', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('f');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const req = (mode, fn) => db().then(d => new Promise(res => { try { const q = fn(d.transaction('f', mode).objectStore('f')); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); } catch (e) { res(undefined); } })).catch(() => undefined);
+  return {
+    get: k => req('readonly', s => s.get(k)),
+    put: (k, v) => req('readwrite', s => s.put(v, k)),
+    keys: () => req('readonly', s => s.getAllKeys()),
+    del: k => req('readwrite', s => s.delete(k))
+  };
+})();
+/** 取一个内容不变的文件：手机里有就直接用，没有就下载并存起来。返回 ArrayBuffer；网络错误抛 offline，文件不存在抛 missing */
+async function cachedBuf(url) {
+  const hit = window.indexedDB ? await IDBC.get(url) : undefined;
+  if (hit) return hit;
+  let res;
+  try { res = await fetch(url); } catch (e) { throw new Error('offline'); }
+  if (!res.ok) throw new Error('missing');
+  const buf = await res.arrayBuffer();
+  if (window.indexedDB) IDBC.put(url, buf);
+  return buf;
+}
+const cachedJson = async url => JSON.parse(new TextDecoder().decode(await cachedBuf(url)));
+function cleanOldCache() {
+  if (!window.indexedDB) return;
+  IDBC.keys().then(ks => (ks || []).forEach(k => { if (/^((data|pages|dict)\.json|bank\.enc|docs\/k\.json)\?v=/.test(k) && !k.endsWith('v=' + VER)) IDBC.del(k); }));
+}
 
 /* ================================================================ 同步 */
 class RpcError extends Error { constructor(kind, msg, status) { super(msg); this.kind = kind; this.status = status; } }
@@ -489,7 +525,7 @@ const EN_SEL = '[lang="en"], .mis .q, .review .q, .review .a';
 let DICT = null, dictLoading = null, ITEMS = null, GIDX = null;
 function loadDict() {
   if (DICT) return Promise.resolve(DICT);
-  if (!dictLoading) dictLoading = fetch('dict.json?v=' + VER).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  if (!dictLoading) dictLoading = cachedJson('dict.json?v=' + VER)
     .then(d => {
       DICT = d;
       // 资料译名按词建索引：每个实词 → 含这个词的条目
@@ -1698,9 +1734,8 @@ async function loadPages() {
   let last;
   for (let i = 0; i < 3; i++) {
     try {
-      const res = await fetch(i < 2 ? 'pages.json?v=' + VER : 'pages.json', i === 1 ? { cache: 'reload' } : undefined);
-      if (!res.ok) throw new Error('http ' + res.status);
-      PAGES = await res.json();
+      if (i === 0) PAGES = await cachedJson('pages.json?v=' + VER);
+      else { const res = await fetch(i < 2 ? 'pages.json?v=' + VER : 'pages.json', i === 1 ? { cache: 'reload' } : undefined); if (!res.ok) throw new Error('http ' + res.status); PAGES = await res.json(); }
       return PAGES;
     } catch (e) { last = e; await new Promise(r => setTimeout(r, 800 * (i + 1))); }
   }
@@ -1836,14 +1871,14 @@ function sectionize(doc, pid) {
 /* ================================================================ 启动 */
 async function boot() {
   try {
-    const res = await fetch('data.json?v=' + VER);
-    DATA = await res.json();
+    DATA = await cachedJson('data.json?v=' + VER);
   } catch (e) {
     $('#view').innerHTML = '<div class="page"><div class="card"><div class="empty"><p>数据没有加载出来，联网后刷新一下。</p></div></div></div>';
     return;
   }
   route();
   updatePill();
+  setTimeout(cleanOldCache, 8000);
   if (S.code) pull();
   setInterval(() => { if (S.queue.length && canSync()) flush(); }, 30000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });

@@ -19,10 +19,7 @@
     if (BANK) return BANK;
     if (loading) return loading;
     loading = (async () => {
-      let res;
-      try { res = await fetch('bank.enc?v=' + VER); } catch (e) { throw new Error('offline'); }
-      if (!res.ok) throw new Error('missing');
-      const buf = new Uint8Array(await res.arrayBuffer());
+      const buf = new Uint8Array(await cachedBuf('bank.enc?v=' + VER)); // 下载过的存在手机里
       const magic = String.fromCharCode(...buf.slice(0, 4));
       if (magic !== 'GBK1') throw new Error('missing');
       const iters = new DataView(buf.buffer, 4, 4).getUint32(0);

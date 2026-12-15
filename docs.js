@@ -7,12 +7,11 @@
 (function () {
   let KEY = null, INDEX = null, loading = null;
   const blobs = new Map(); // 已解密的页：地址 → blob URL
+  const textMem = new Map(); // 已解密的文字版：编号 → HTML（这次打开网页期间再看不用重新解密）
 
   async function getKey() {
     if (KEY) return KEY;
-    const res = await fetch('docs/k.json?v=' + VER).catch(() => { throw new Error('offline'); });
-    if (!res.ok) throw new Error('missing');
-    const k = await res.json();
+    const k = await cachedJson('docs/k.json?v=' + VER);
     if (!(window.crypto && crypto.subtle)) throw new Error('nocrypto');
     // 口令换算成钥匙要 31 万次运算，手机上要一两秒：算过一次就存在本机（和口令本身存在同一处），下次直接用
     const saved = store.get('docKey', null);
@@ -29,10 +28,7 @@
   }
   async function fetchDec(url) {
     const k = await getKey();
-    let res;
-    try { res = await fetch(url); } catch (e) { throw new Error('offline'); }
-    if (!res.ok) throw new Error('missing');
-    const buf = new Uint8Array(await res.arrayBuffer());
+    const buf = new Uint8Array(await cachedBuf(url)); // 下载过的存在手机里（IndexedDB），再开不用等网络
     try { return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k.key, buf.slice(12)); } catch (e) { throw new Error('badcode'); }
   }
   async function gunzipText(ab) {
@@ -124,8 +120,8 @@
   async function textView(page, d, id, q) {
     const box = h('div', { class: 'dv-text' + (d.ocr ? ' ocr' : '') }, h('div', { class: 'sub' }, '正在打开…'));
     add(page, box);
-    let html;
-    try { html = await gunzipText(await fetchDec(`docs/${id}/t.enc?h=${d.th}`)); }
+    let html = textMem.get(id);
+    try { if (!html) { html = await gunzipText(await fetchDec(`docs/${id}/t.enc?h=${d.th}`)); textMem.set(id, html); } }
     catch (e) { box.remove(); lockedCard(page, e.message); return; }
     box.innerHTML = html; // 构建时已清理成只有段落、列表、表格的片段，来源是本机转好的资料
     box.querySelectorAll('table').forEach(t => { const w = h('div', { class: 'dv-tw' }); t.replaceWith(w); w.appendChild(t); });
@@ -244,10 +240,10 @@
   /* 进网页后空闲时，把考点和笔记的文字版先下载到手机里（离线缓存），打开时不用等 */
   const PREFETCH = ['a904fb81d495', '8a6afe511354', '3a957864d6cc', '556050c3e923', 'f341bff50e12', '69d26bd1381a', 'e7adfa56ad2f', '4c95dea51f66'];
   setTimeout(async () => {
-    if (!S.code || !('serviceWorker' in navigator)) return;
+    if (!S.code) return;
     try {
       const idx = await loadIndex();
-      for (const id of PREFETCH) { const d = idx.docs[id]; if (d && d.th) await fetch(`docs/${id}/t.enc?h=${d.th}`).catch(() => {}); }
+      for (const id of PREFETCH) { const d = idx.docs[id]; if (d && d.th) await cachedBuf(`docs/${id}/t.enc?h=${d.th}`).catch(() => {}); }
     } catch (e) { }
   }, 5000);
 
