@@ -1601,14 +1601,25 @@ function mistakeReview(page, list) {
 /* ================================================================ 计划 */
 async function loadPages() {
   if (PAGES) return PAGES;
-  const res = await fetch('pages.json?v=' + VER);
-  PAGES = await res.json();
-  return PAGES;
+  // 网络慢时最多试 3 次；带版本号的取不到就用任何一版缓存（离线缓存按不带参数也能找到）
+  let last;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(i < 2 ? 'pages.json?v=' + VER : 'pages.json', i === 1 ? { cache: 'reload' } : undefined);
+      if (!res.ok) throw new Error('http ' + res.status);
+      PAGES = await res.json();
+      return PAGES;
+    } catch (e) { last = e; await new Promise(r => setTimeout(r, 800 * (i + 1))); }
+  }
+  throw last;
 }
 function renderPlan(page, id) {
   if (!PAGES) {
     add(page, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, '正在加载计划…'))));
-    loadPages().then(() => route(true)).catch(() => { page.innerHTML = ''; add(page, emptyCard('计划没有加载出来，联网后再打开。')); });
+    loadPages().then(() => route(true)).catch(() => {
+      page.innerHTML = '';
+      add(page, emptyCard('计划没有加载出来，可能是网络慢。'), h('button', { class: 'btn primary block', style: 'margin-top:10px', onclick: () => route() }, '重新加载'));
+    });
     return;
   }
   const byId = Object.fromEntries(PAGES.map(p => [p.id, p]));
