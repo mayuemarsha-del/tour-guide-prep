@@ -267,8 +267,8 @@
       h('h2', null, '礼仪提醒'),
       h('p', null, h('b', null, '开头：'), '先问好再开讲，比如 ', h('i', { lang: 'en' }, 'Good morning, ladies and gentlemen. Welcome to Beijing.')),
       h('p', null, h('b', null, '结尾：'), '讲完致谢道别，比如 ', h('i', { lang: 'en' }, 'Thank you for listening. Have a nice day!')),
-      h('p', { class: 'sub' }, '考场是人机对话、全程录像，头部放在画面中央，语速平稳。')));
-    if (!SR || !HAS_MEDIA) add(box, h('div', { class: 'info' }, !HAS_MEDIA ? '这台设备不能录音，只能计时练习。' : '这台设备不支持语音识别，结束后可以回放录音，但没有自动对照。'));
+      null));
+    if (!HAS_MEDIA) add(box, h('div', { class: 'info' }, '这台设备不能录音，只能计时练习。'));
     const hist = store.get('mockHist', []);
     if (hist.length) add(box, trendCard(hist));
     add(box, h('button', { class: 'btn primary block iv-start', onclick: () => {
@@ -292,7 +292,7 @@
     let playBtn = null;
     if (q.type === 'tour') {
       add(card, h('div', { class: 'sub' }, '景点讲解题签'), h('h2', { class: 'iv-sight' }, q.sight.name), h('p', { class: 'iv-ticket' }, q.sight.ticket || '题签要求没有读到，按导游词讲。'),
-        h('p', { class: 'sub' }, '不显示导游词。准备好就开始录音，讲完点停止。'));
+        null);
     } else {
       const [text, lang] = qAudio(q);
       // 和 2026 考生须知一致：中译外题干中文显示，外译中和知识问答只播报
@@ -438,7 +438,7 @@
     const totalEl = h('b', null, totalOf(M.scores));
     const sc = h('div', { class: 'card iv-score' },
       h('div', { class: 'iv-score-h' }, h('h2', null, '按 7 个评分项自评'), h('div', { class: 'iv-total' }, totalEl, h('small', null, ' / 100'))),
-      h('p', { class: 'sub', style: 'margin:0 0 6px' }, '每项 0–10 分，按权重折成总分。参考值来自语音识别，以你回听的感觉为准。'));
+      h('p', { class: 'sub', style: 'margin:0 0 6px' }, '每项 0–10 分'));
     WEIGHTS.forEach(([k, name, w]) => {
       const val = h('b', { class: 'iv-val' }, M.scores[k]);
       const input = h('input', { type: 'range', min: 0, max: 10, step: 1, value: M.scores[k], 'aria-label': name, disabled: M.saved });
@@ -508,11 +508,10 @@
       list = shuffle(sights.flatMap(x => ['zh2en', 'en2zh'].flatMap(d => x.interp[d].map(it => ({ it, dir: d, sight: x }))))).slice(0, 5);
     } else list = s.interp[dir].map(it => ({ it, dir, sight: s }));
     add(page, backLink(`#/practice/interp?s=${s.id}&d=${dir}`, '口译'),
-      h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '口译听说'), h('div', { class: 'sub' }, plan ? `随机 5 句 · 本周已练 ${weekListenCount()} / 2 次` : `${s.name} · ${dir === 'zh2en' ? '中译英' : '英译中'} · ${list.length} 句`))));
+      h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '口译听说'), plan ? h('div', { class: 'sub' }, `本周已练 ${weekListenCount()} / 2 次`) : null)));
     add(page, h('div', { class: 'seg', style: 'margin:0 0 6px' },
       h('button', { class: plan ? '' : 'on', onclick: () => { location.hash = `#/practice/interp?listen=1&s=${s.id}&d=${dir}`; } }, `${s.name}${dir === 'zh2en' ? '中译英' : '英译中'}`),
       h('button', { class: plan ? 'on' : '', onclick: () => { location.hash = `#/practice/interp?listen=1&plan=1&s=${s.id}&d=${dir}&r=${Date.now() % 1e5}`; } }, '随机抽 5 句')));
-    add(page, h('p', { class: 'sub', style: 'margin:10px 4px' }, '和考场一致：中译英看文字，英译中听声音。说完看漏了哪些要点，再看参考译文。' + (plan ? '计划是 3–8 月每周 2 次。' : '')));
     const holder = h('div'); add(page, holder);
     const res = [];
     let i = 0;
@@ -595,7 +594,7 @@
   }
   async function renderRecs(page, q) {
     const cmp = q.a && q.b;
-    if (!cmp) add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '我的录音'), h('div', { class: 'sub' }, '录音只存在这台设备，不上传；iPhone 空间紧张时系统可能清掉'))));
+    if (!cmp) add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '我的录音'))));
     const holder = h('div', null, h('div', { class: 'card' }, h('div', { class: 'empty' }, h('p', null, '正在读取…'))));
     add(page, holder);
     let list;
@@ -681,7 +680,7 @@
       auA.onended = () => { auA.onended = null; auB.currentTime = 0; auB.play().catch(() => toast('请点右边的播放键继续')); };
       auA.play().catch(() => toast('请点左边的播放键'));
     });
-    add(box, backLink('#/practice/recs', '我的录音'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '录音对比'), h('div', { class: 'sub' }, '录音只存在这台设备'))),
+    add(box, backLink('#/practice/recs', '我的录音'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '录音对比'))),
       h('div', { class: 'card' }, h('h2', null, A.title), seq,
         h('div', { class: 'iv-cols' }, col(A, ma, auA, '较早'), col(B, mbb, auB, '较新'))),
       h('div', { class: 'card iv-deltas' }, h('h2', null, '变化'),
@@ -810,7 +809,7 @@
       return { f, inp, el: h('label', { class: 'iv-cprow' }, h('div', { class: 'iv-cpl' }, h('b', null, f.label), h('span', { class: 'sub' }, `标准：${f.target}`)),
         h('div', { class: 'iv-cpi' }, inp, h('span', { class: 'iv-unit' }, f.unit), chip), extra) };
     });
-    add(body, rows.map(r => r.el), h('p', { class: 'sub' }, '留空表示这项本次不适用，不算达标也不算未达标。结果存在本机，开了同步会一起同步。'));
+    add(body, rows.map(r => r.el), h('p', { class: 'sub' }, '留空表示这项本次不适用。'));
     const err = h('div', { class: 'err' });
     add(body, err, h('div', { class: 'row', style: 'margin-top:14px;justify-content:flex-end' }, h('button', { type: 'button', class: 'btn', onclick: closeSheet }, '取消'), h('button', { type: 'submit', class: 'btn primary' }, '保存并判定')));
     function submit() {

@@ -101,7 +101,7 @@
     // 有文字版时默认看文字版（带页码时跳到那一页）；q.v=page 或上次选了原版时看原版
     const mode = d.th && q.v !== 'page' && (q.v === 'text' || store.get('docMode', {})[id] !== 'page') ? 'text' : 'page';
     const head = h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title dv-title' }, d.title),
-      h('div', { class: 'sub' }, d.th ? (mode === 'text' ? (d.ocr ? `文字版 · ${d.pages} 页 · 由原版识别，个别字和表格位置可能有误，可点「原版」对照` : 'Word 文字版') : `原版 · ${d.pages} 页`) : `${d.pages} 页`)));
+      h('div', { class: 'sub' }, d.th ? (mode === 'text' ? (d.ocr ? `文字版 · ${d.pages} 页` : 'Word 文字版') : `原版 · ${d.pages} 页`) : `${d.pages} 页`)));
     add(page, head);
     const bar = h('div', { class: 'dv-bar' });
     if (d.th) {

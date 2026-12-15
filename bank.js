@@ -25,8 +25,16 @@
       const iters = new DataView(buf.buffer, 4, 4).getUint32(0);
       const salt = buf.slice(8, 24), iv = buf.slice(24, 36), body = buf.slice(36);
       if (!(window.crypto && crypto.subtle)) throw new Error('nocrypto');
-      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(S.code), 'PBKDF2', false, ['deriveKey']);
-      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iters }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      // 口令换算钥匙要 31 万次运算：算过一次存在本机（和口令存在同一处），同一版题库再开直接用
+      const saltB = btoa(String.fromCharCode(...salt)), saved = store.get('bankKey', null);
+      let raw;
+      if (saved && saved.c === S.code && saved.s === saltB && saved.i === iters) raw = Uint8Array.from(atob(saved.k), c => c.charCodeAt(0));
+      else {
+        const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(S.code), 'PBKDF2', false, ['deriveBits']);
+        raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iters }, base, 256));
+        store.set('bankKey', { c: S.code, s: saltB, i: iters, k: btoa(String.fromCharCode(...raw)) });
+      }
+      const key = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
       let plain;
       try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, body); } catch (e) { throw new Error('badcode'); }
       const ds = new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -40,6 +48,9 @@
     })();
     try { return await loading; } finally { loading = null; }
   }
+
+  // 进网页后空闲时先把题库下载、解开，点「笔试题库」时不用等
+  setTimeout(() => { if (S.code) loadBank().catch(() => { }); }, 7000);
 
   /* ---------------------------------------------------------------- 本机记录 */
   const log = () => store.get('bankLog', {});            // {题号: [作答次数, 答对次数, 最近一次对错 1/0]}
@@ -272,7 +283,7 @@
   const fullScore = qs => r1(qs.reduce((s, q) => s + PTS[q.type], 0));
   function papers(page) {
     const hist = store.get('bankExams', []);
-    add(page, backLink('#/practice/bank', '笔试题库'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '整卷模式'), h('div', { class: 'sub' }, '选一张卷，90 分钟计时，交卷后按真实分值算分'))));
+    add(page, backLink('#/practice/bank', '笔试题库'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '整卷模式'))));
     const groups = [['真题', BANK.papers.filter(p => p.year)], ['模拟卷', BANK.papers.filter(p => !p.year)]];
     groups.forEach(([nm, ps]) => {
       add(page, h('div', { class: 'bank-cap' }, nm));
@@ -414,7 +425,6 @@
     if (q.p == null) {
       const kn = all.filter(c => S.cards[c.id] === 'know').length, dk = all.filter(c => S.cards[c.id] === 'dontknow');
       add(page, h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '法规数字卡'), h('div', { class: 'sub' }, `${all.length} 张 · 已会 ${kn} · 不会 ${dk.length}`))),
-        h('p', { class: 'sub', style: 'margin:0 4px 12px' }, '先看问题想答案，再点开看答案、条款和易混点，自己判会不会。'),
         h('a', { class: 'btn soft block', href: '#/practice/num?p=m3', style: 'margin-bottom:10px' }, NUM_NAMES.m3),
         h('a', { class: 'btn soft block', href: '#/practice/num?p=m4', style: 'margin-bottom:10px' }, NUM_NAMES.m4),
         dk.length ? h('a', { class: 'btn block', href: '#/practice/num?p=dk', style: 'margin-bottom:14px' }, `只练标了「不会」的 ${dk.length} 张`) : null);

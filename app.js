@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = 'ceec570679';
+const VER = 'e9e9911d7b';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1255,7 +1255,7 @@ function confetti() {
 function renderMistakeHint(page) {
   const due = dueMistakes().length;
   if (due) add(page, h('a', { class: 'hint-row', href: '#/mistakes?review=1' },
-    h('span', { class: 'grow' }, h('b', null, `今天有 ${due} 道错题到期`), h('div', { class: 'sub' }, '答对 3 次就算掌握')), h('span', { class: 'go' }, '去复习 ›')));
+    h('span', { class: 'grow' }, h('b', null, `今天有 ${due} 道错题到期`)), h('span', { class: 'go' }, '去复习 ›')));
 }
 function taskRow(day, it, readOnly) {
   const done = isDone(day, it.id);
@@ -1344,7 +1344,6 @@ function renderPractice(page, seg, q) {
     h('span', { class: 'grow' }, h('b', null, '整篇录音'), h('div', { class: 'sub' }, '计时讲一整篇，目标 7–8 分钟')), h('span', { class: 'go' }, '开始 ›')));
   add(page, h('div', { class: 'sec-title' }, h('span', null, '录音和模拟')), rows);
   if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')), bankEntry()); // 题库
-  if (!SR) add(page, h('div', { class: 'info', style: 'margin-top:16px' }, '这台设备不支持自动评价，可以录音后回放自己听。'));
 }
 function backLink(href, text) { return h('a', { class: 'back', href }, '‹ ', text); }
 function sightChips(cur, hrefFn) {
@@ -1358,7 +1357,7 @@ function practiceTour(page, q) {
   const full = q.full === '1';
   const showEn = q.show === 'en';
   const from = +q.f || 0, to = +q.t || from;
-  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '导游词'), h('div', { class: 'sub' }, `${s.name} · ${s.paras.length} 段 · 约 ${s.wordCount} 词`))));
+  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '导游词'))));
   add(page, sightChips(s.id, x => `#/practice/tour?s=${x.id}${full ? '&full=1' : ''}`));
   const seg = h('div', { class: 'seg', style: 'margin:14px 0 6px' },
     h('button', { class: full ? '' : 'on', onclick: () => { location.hash = `#/practice/tour?s=${s.id}`; } }, '逐段练'),
@@ -1371,7 +1370,6 @@ function practiceTour(page, q) {
     add(page, h('div', { class: 'row', style: 'margin:14px 0 4px' }, h('span', { class: 'grow sub' }, `今天的任务：第 ${from === to ? from : from + '–' + to} 段`),
       h('a', { class: 'btn ghost sm', href: `#/practice/tour?s=${s.id}` }, '显示全部')));
   }
-  add(page, h('p', { class: 'sub', style: 'margin:14px 4px 10px' }, showEn ? '跟读：听一句，跟一句，先慢速再正常。' : '先看中文自己说英文，再点「看英文」对照。'));
   let lastSec = null;
   paras.forEach(p => {
     if (p.section !== lastSec) { lastSec = p.section; add(page, h('div', { class: 'sec-title' }, h('span', null, p.section))); }
@@ -1415,7 +1413,7 @@ function tourFull(page, s) {
     try { await rec.start(); btn.classList.add('on'); setBtnLabel(btn, '讲完了，停止'); }
     catch (e) { result.append(h('div', { class: 'err' }, e.message)); rec = null; }
   });
-  add(card, h('div', { class: 'sub' }, `从开场白讲到结束语，目标 7–8 分钟`), timer, h('div', { class: 'target' }, '超过 8 分钟时间会变成黄色'), h('div', { style: 'margin:14px 0 4px' }, btn), live);
+  add(card, h('div', { class: 'sub' }, `从开场白讲到结束语，目标 7–8 分钟`), timer, h('div', { style: 'margin:14px 0 4px' }, btn), live);
   add(page, card, result);
   const fullEls = s.paras.map(p => h('p', { class: 'en-text', lang: 'en' }, tx(p.en)));
   const det = h('details', { class: 'card' }, h('summary', { style: 'min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600' }, '看全文英文'),
@@ -1429,7 +1427,6 @@ function practiceQa(page, q) {
   add(page, backLink(q.p != null ? '#/practice/qa' : '#/practice', q.p != null ? '选部分' : '练习'));
   if (q.p == null) {
     add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '问答卡')));
-    add(page, h('p', { class: 'sub', style: 'margin:0 4px 12px' }, '选一个部分。先听英文问题，不看文字，直接用英语回答。'));
     add(page, h('a', { class: 'btn soft block', href: '#/practice/qa?p=0', style: 'margin-bottom:10px' }, '从全部问答卡随机抽 10 张'));
     const dk = Object.entries(S.cards).filter(([k, v]) => v === 'dontknow' && !k.startsWith('num:')).length; // 数字卡：num: 开头的不算问答卡
     if (dk) add(page, h('a', { class: 'btn block', href: '#/practice/qa?p=dk', style: 'margin-bottom:14px' }, `只练标了「不会」的 ${dk} 张`));
@@ -1512,7 +1509,7 @@ function wordChips(cur) {
 /* 我的生词：在英文里点词、气泡里「加入生词」攒下来的，只存在这台设备 */
 function practiceMyWords(page) {
   const list = myWords();
-  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '单词'), h('div', { class: 'sub' }, `我的生词 · ${list.length} 个 · 只存在这台设备`))));
+  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '单词'))));
   add(page, wordChips('mine'), speedSeg());
   if (!list.length) { add(page, h('div', { style: 'margin-top:14px' }, emptyCard('还没有生词。在导游词、问答卡等英文里点任意单词，气泡里点「加入生词」就会出现在这里。'))); return; }
   const card = h('div', { class: 'card', style: 'margin-top:14px;padding:6px 16px' });
@@ -1536,7 +1533,7 @@ function practiceWords(page, q) {
   if (q.s === 'mine') return practiceMyWords(page);
   const s = sightById(q.s) || sightById(store.get('lastSight', 'gugong')) || DATA.sights[0];
   store.set('lastSight', s.id);
-  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '单词'), h('div', { class: 'sub' }, `${s.name}主题词表 · ${s.words.length} 个`))));
+  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '单词'))));
   add(page, wordChips(s.id), speedSeg());
   const card = h('div', { class: 'card', style: 'margin-top:14px;padding:6px 16px' });
   s.words.forEach(w => {
@@ -1570,13 +1567,13 @@ function practiceInterp(page, q) {
   const s = sightById(q.s) || sightById(store.get('lastSight', 'gugong')) || DATA.sights[0];
   store.set('lastSight', s.id);
   const dir = q.d === 'en2zh' ? 'en2zh' : 'zh2en';
-  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '口译'), h('div', { class: 'sub' }, `${s.name} · 中译英 ${s.interp.zh2en.length} 句 · 英译中 ${s.interp.en2zh.length} 句`))));
+  add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '口译'))));
   add(page, sightChips(s.id, x => `#/practice/interp?s=${x.id}&d=${dir}`));
   add(page, h('div', { class: 'seg', style: 'margin:12px 0 0' },
     h('button', { class: dir === 'zh2en' ? 'on' : '', onclick: () => { location.hash = `#/practice/interp?s=${s.id}&d=zh2en`; } }, '中译英'),
     h('button', { class: dir === 'en2zh' ? 'on' : '', onclick: () => { location.hash = `#/practice/interp?s=${s.id}&d=en2zh`; } }, '英译中')), speedSeg());
   if (window.ivInterpEntry) add(page, ivInterpEntry(s, dir)); // 模拟面试：听说模式入口
-  add(page, h('p', { class: 'sub', style: 'margin:16px 4px 10px' }, dir === 'zh2en' ? '看中文，用英语说出来，录音后看参考英文。' : '先听英文，用中文说出来，录音后看参考中文。'));
+  add(page, h('div', { style: 'height:12px' }));
   s.interp[dir].forEach((it, k) => {
     const refBox = h('div', { hidden: true });
     if (dir === 'zh2en') {
@@ -1709,7 +1706,7 @@ function mistakeReview(page, list) {
     }
     const m = queue[0];
     const ans = h('div', { hidden: true },
-      m.answer ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '正确答案'), tx(m.answer), aenIn ? h('div', { class: 'acts' }, speakBtn('朗读英文答案', () => card.aen)) : null) : null,
+      m.answer ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '正确答案'), tx(m.answer)) : null,
       m.note ? h('div', { class: 'a' }, h('div', { class: 'sub' }, m.source === 'card' ? '来源' : '为什么错'), tx(m.note)) : null);
     const judge = h('div', { class: 'judge', hidden: true },
       h('button', { class: 'btn rec', onclick: () => { reviewMistake(m, false); done.n++; queue.shift(); next(); } }, '答错'),
@@ -1747,7 +1744,7 @@ function renderPlan(page, id) {
   }
   if (!p) {
     // 计划首页：一屏内看完。现在该看的月份在最上面，月份横向滑动，其余资料收成四个入口
-    add(page, h('div', { class: 'head band band-plan' }, h('div', null, h('h1', { class: 'title' }, '计划'), h('div', { class: 'sub' }, '每月任务、景点素材和原始资料')), h('button', { class: 'icon-btn', 'aria-label': '设置', onclick: openSettings, html: I.gear })));
+    add(page, h('div', { class: 'head band band-plan' }, h('div', null, h('h1', { class: 'title' }, '计划')), h('button', { class: 'icon-btn', 'aria-label': '设置', onclick: openSettings, html: I.gear })));
     const months = shown.filter(x => x.group === '按月计划');
     const t = today(), mNum = x => { const mm = /^m(\d+)$/.exec(x.id); return mm ? +mm[1] : 0; };
     let cur = null, lab = '本月';
@@ -1755,7 +1752,7 @@ function renderPlan(page, id) {
     else if (t > DATA.end) cur = months[months.length - 1];
     else cur = months.find(x => mNum(x) === +t.slice(5, 7) && t.startsWith('2027'));
     if (cur) add(page, h('a', { class: 'hint-row plan-now mc' + (mNum(cur) % 5), href: '#/plan/' + cur.id }, h('span', { class: 'grow' }, h('div', { class: 'sub' }, lab), h('b', null, cur.title)), h('span', { class: 'go' }, '打开 ›')));
-    add(page, h('a', { class: 'hint-row', href: '#/plan/map' }, h('span', { class: 'grow' }, h('div', { class: 'sub' }, '整体要学什么、现在学到哪'), h('b', null, '知识地图')), h('span', { class: 'go' }, '打开 ›'))); // 知识地图：计划页入口
+    add(page, h('a', { class: 'hint-row', href: '#/plan/map' }, h('span', { class: 'grow' }, h('b', null, '知识地图')), h('span', { class: 'go' }, '打开 ›'))); // 知识地图：计划页入口
     add(page, h('div', { class: 'sec-title' }, h('span', null, '按月计划'), h('span', null, '左右滑动')));
     const strip = h('div', { class: 'month-strip' });
     months.forEach(x => { const n = mNum(x); strip.appendChild(h('a', { class: 'month mc' + (n ? n % 5 : 'x') + (x === cur ? ' cur' : ''), href: '#/plan/' + x.id }, n ? h('b', null, n, h('small', null, ' 月')) : h('b', { class: 'w' }, '全年'), h('span', null, n ? '任务和产出' : x.title))); });
@@ -1767,7 +1764,6 @@ function renderPlan(page, id) {
       const n = shown.filter(x => x.group === GRP[k]).length;
       return h('a', { class: 'plan-grp pg-' + k, href: '#/plan/g-' + k }, h('b', null, GRP[k]), h('span', null, DESC[k]), h('em', null, n + ' 项'));
     })));
-    add(page, h('p', { class: 'sub', style: 'margin:16px 4px' }, '这里的勾选只记在这台设备上。'));
     return;
   }
   if (p.md === undefined && p.txt === undefined) { // 正文按需取：下载过的存在手机里
@@ -1887,6 +1883,8 @@ function sectionize(doc, pid) {
 async function boot() {
   try {
     DATA = await cachedJson('data.json?v=' + VER);
+    // 数据从手机里读很快，可能比后面几个脚本（题库、资料、面试）还先好：等页面脚本都加载完再画页面
+    if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   } catch (e) {
     $('#view').innerHTML = '<div class="page"><div class="card"><div class="empty"><p>数据没有加载出来，联网后刷新一下。</p></div></div></div>';
     return;
@@ -1894,6 +1892,12 @@ async function boot() {
   route();
   updatePill();
   setTimeout(cleanOldCache, 8000);
+  // 空闲时预先下载：点词词典、本月和下个月的计划页、六个景点素材页，存进手机，第一次点开也不用等
+  setTimeout(() => {
+    loadDict().catch(() => { });
+    const m = +today().slice(5, 7), ids = [m, m % 12 + 1].map(x => 'm' + String(x).padStart(2, '0')).concat((DATA.sights || []).map(x => x.id), ['months', 'prep']);
+    ids.forEach((id, i) => { if ((DATA.pages || []).some(p => p.id === id)) setTimeout(() => cachedBuf(`p/${id}.json?v=${VER}`).catch(() => { }), i * 300); });
+  }, 6000);
   if (S.code) pull();
   setInterval(() => { if (S.queue.length && canSync()) flush(); }, 30000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
