@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '0c9c6d4590';
+const VER = 'c131720847';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1333,8 +1333,8 @@ function renderPractice(page, seg, q) {
   add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '练习')));
   const total = DATA.parts.reduce((s, p) => s + p.sections.reduce((a, x) => a + x.cards.length, 0), 0);
   const M = (href, ic, title, desc) => h('a', { class: 'mode', href }, h('span', { class: 'ic', html: I[ic] }), h('b', null, title), h('span', null, desc));
-  // 分三组：口语四个方块；录音和模拟（列表行）；笔试（题库、数字卡）。朗读速度在各练习页和设置里调，这里不放
-  add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '口语')), h('div', { class: 'modes' },
+  // 分两组：面试（四个方块，下面是整篇录音、模拟面试、我的录音）；笔试（考点和笔记、题库、数字卡）。朗读速度在各练习页和设置里调，这里不放
+  add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '面试')), h('div', { class: 'modes' },
     M('#/practice/tour', 'tour', '导游词', '看中文说英文，逐段录音对照'),
     M('#/practice/qa', 'cards', '问答卡', `听英文问题直接答，共 ${total} 张`),
     M('#/practice/words', 'words', '单词', '主题词表和我的生词，点一下听发音'),
@@ -1342,7 +1342,8 @@ function renderPractice(page, seg, q) {
   const rows = window.ivPracticeEntries ? ivPracticeEntries() : h('div', { class: 'iv-entries' });
   rows.prepend(h('a', { class: 'hint-row iv-entry iv-e0', href: '#/practice/tour?full=1' }, h('span', { class: 'ic', html: I.tour }),
     h('span', { class: 'grow' }, h('b', null, '整篇录音'), h('div', { class: 'sub' }, '计时讲一整篇，目标 7–8 分钟')), h('span', { class: 'go' }, '开始 ›')));
-  add(page, h('div', { class: 'sec-title' }, h('span', null, '录音和模拟')), rows);
+  rows.style.marginTop = '12px';
+  add(page, rows); // 录音和模拟面试跟在面试四个方块下面，同一组
   if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')),
     h('a', { class: 'hint-row iv-entry iv-e4', href: '#/doc/written', style: 'margin-bottom:10px' }, h('span', { class: 'ic', html: I.cards }),
       h('span', { class: 'grow' }, h('b', null, '考点和笔记'), h('div', { class: 'sub' }, '四科必备考点、重点笔记')), h('span', { class: 'go' }, '看 ›')),

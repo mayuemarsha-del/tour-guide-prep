@@ -59,3 +59,11 @@
 .wr-toc a{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 14px;text-decoration:none;color:var(--fg);font-size:15px;line-height:1.4}
 .wr-toc a + a{border-top:1px solid var(--line)}
 .wr-toc .go{color:var(--muted);font-size:13px;white-space:nowrap}
+/* 文字版里的原图页、可能错位提示 */
+.dv-flag{font-style:normal;font-size:12px;font-weight:600;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--surface2);color:var(--fg2)}
+.dv-flag.warn{background:#fff1d6;color:#8a5a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dv-flag.warn{background:#3a2a0a;color:#ffcf70}}
+:root[data-theme="dark"] .dv-flag.warn{background:#3a2a0a;color:#ffcf70}
+.dv-page.dv-inline{margin:4px 0 8px;box-shadow:none;border:1px solid var(--line)}
+.dv-page{height:0}
+.dv-err{position:absolute;left:12px;right:12px;bottom:40%;text-align:center;color:var(--fg2);font-size:15px;border:0;background:rgba(255,255,255,.9);border-radius:12px;padding:10px;font:inherit;cursor:pointer}

@@ -47,6 +47,41 @@
   }
   window.docsIndex = loadIndex;
 
+  /* 原版页图片：排队下载，同时最多 2 张（网慢时一次下几十张谁都出不来）；失败自动重试一次，再失败显示「点一下重试」 */
+  const imgQ = []; let imgBusy = 0;
+  function pageImg(id, d, n, ph) {
+    if (ph.dataset.state === 'ok' || ph.dataset.state === 'queued' || ph.dataset.state === 'loading') return;
+    ph.dataset.state = 'queued';
+    imgQ.push({ id, d, n, ph });
+    pumpImg();
+  }
+  function pumpImg() {
+    while (imgBusy < 2 && imgQ.length) {
+      // 先下离屏幕最近的
+      imgQ.sort((a, b) => Math.abs(a.ph.getBoundingClientRect().top) - Math.abs(b.ph.getBoundingClientRect().top));
+      const job = imgQ.shift();
+      if (!document.body.contains(job.ph) || job.ph.dataset.state !== 'queued') continue;
+      imgBusy++;
+      job.ph.dataset.state = 'loading';
+      const url = `docs/${job.id}/${job.n}.enc?h=${job.d.h[job.n - 1]}`;
+      const get = () => fetchDec(url);
+      (async () => {
+        try {
+          let u = blobs.get(url);
+          if (!u) { let ab; try { ab = await get(); } catch (e) { if (e.message === 'badcode') throw e; await new Promise(r => setTimeout(r, 1200)); ab = await get(); } u = URL.createObjectURL(new Blob([ab], { type: 'image/jpeg' })); blobs.set(url, u); }
+          const old = job.ph.querySelector('.dv-err'); if (old) old.remove();
+          job.ph.appendChild(h('img', { src: u, alt: `第 ${job.n} 页`, decoding: 'async' }));
+          job.ph.dataset.state = 'ok';
+        } catch (e) {
+          job.ph.dataset.state = '';
+          const old = job.ph.querySelector('.dv-err'); if (old) old.remove();
+          job.ph.appendChild(h('button', { type: 'button', class: 'dv-err', onclick: ev => { ev.stopPropagation(); pageImg(job.id, job.d, job.n, job.ph); } }, e.message === 'offline' ? '没联网，这页还没下载过 · 点一下重试' : '这页没加载出来 · 点一下重试'));
+        } finally { imgBusy--; pumpImg(); }
+      })();
+    }
+  }
+  function imgHolder(d, n) { return h('div', { class: 'dv-page', 'data-n': n, style: `padding-top:${((d.ratios[n - 1] || 1.414) * 100).toFixed(2)}%` }, h('span', { class: 'dv-pn' }, n)); }
+
   const pos = () => store.get('docPos', {});
   function savePos(id, p) { const P = pos(); P[id] = p; store.set('docPos', P); }
 
@@ -151,13 +186,22 @@
     if (!d.ocr) return;
     // PDF 识别出的文字版：每页一节，节头有页码、「原版」和「记一笔」，记过的笔记显示在这一页下面
     const secs = [...box.querySelectorAll('section.pg')];
+    const imgNear = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) pageImg(id, d, +e.target.dataset.n, e.target); }), { rootMargin: '600px 0px' });
     secs.forEach(sec => {
       const n = +sec.dataset.p;
       sec.id = 'pg' + n;
       const noteBox = h('div', { class: 'dv-note-wrap' });
-      sec.prepend(h('div', { class: 'dv-pgh' }, h('span', { class: 'grow' }, `第 ${n} 页`),
-        h('a', { href: `#/doc/${id}?v=page&p=${n}` }, '原版'),
+      const isImg = sec.classList.contains('img'), warn = sec.classList.contains('warn');
+      let inline = null;
+      const showOrig = () => { // 当场展开这一页的原图，不用跳走
+        if (inline) { inline.remove(); inline = null; return; }
+        inline = imgHolder(d, n); inline.classList.add('dv-inline');
+        sec.querySelector('.dv-pgh').after(inline); pageImg(id, d, n, inline);
+      };
+      sec.prepend(h('div', { class: 'dv-pgh' }, h('span', { class: 'grow' }, `第 ${n} 页`, isImg ? h('em', { class: 'dv-flag' }, '原图') : warn ? h('em', { class: 'dv-flag warn' }, '表格可能错位') : null),
+        isImg ? null : h('button', { type: 'button', onclick: showOrig }, '原图'),
         h('button', { type: 'button', onclick: () => editNote(id, n, noteBox) }, '记一笔')));
+      if (isImg) { const ph = imgHolder(d, n); ph.classList.add('dv-inline'); sec.appendChild(ph); imgNear.observe(ph); }
       sec.appendChild(noteBox);
       drawNote(id, n, noteBox);
     });
@@ -168,7 +212,7 @@
     let saveT = 0;
     const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { clearTimeout(saveT); const n = +e.target.dataset.p; saveT = setTimeout(() => savePos(id, n), 400); } }), { rootMargin: '-40% 0px -55% 0px' });
     secs.forEach(sec => seen.observe(sec));
-    const stop = new MutationObserver(() => { if (!document.body.contains(box)) { seen.disconnect(); stop.disconnect(); } });
+    const stop = new MutationObserver(() => { if (!document.body.contains(box)) { seen.disconnect(); imgNear.disconnect(); stop.disconnect(); } });
     stop.observe(document.getElementById('view'), { childList: true });
   }
 
@@ -279,7 +323,7 @@
     const wrap = h('div', { class: 'dv-pages' });
     const imgs = [];
     for (let n = 1; n <= d.pages; n++) {
-      const ph = h('div', { class: 'dv-page', 'data-n': n, style: `aspect-ratio:1/${d.ratios[n - 1] || 1.414}` }, h('span', { class: 'dv-pn' }, n));
+      const ph = imgHolder(d, n);
       wrap.appendChild(ph); imgs.push(ph);
     }
     add(page, wrap);
@@ -290,29 +334,16 @@
       const n = parseInt(v, 10);
       if (n >= 1 && n <= d.pages) imgs[n - 1].scrollIntoView();
     }
-    async function load(ph) {
-      if (ph.dataset.state) return;
-      ph.dataset.state = 'loading';
-      const n = +ph.dataset.n, url = `docs/${id}/${n}.enc?h=${d.h[n - 1]}`;
-      try {
-        let u = blobs.get(url);
-        if (!u) { u = URL.createObjectURL(new Blob([await fetchDec(url)], { type: 'image/jpeg' })); blobs.set(url, u); }
-        const img = h('img', { src: u, alt: `第 ${n} 页`, decoding: 'async' });
-        ph.appendChild(img);
-        ph.dataset.state = 'ok';
-      } catch (e) {
-        ph.dataset.state = '';
-        ph.appendChild(h('span', { class: 'dv-err' }, e.message === 'offline' ? '没联网，这页还没下载过' : '这页打不开'));
-      }
-    }
-    function unload(ph) { // 离得远的页释放内存
+    const load = ph => pageImg(id, d, +ph.dataset.n, ph);
+    function unload(ph) { // 离得远的页释放内存；还在排队的取消
+      if (ph.dataset.state === 'queued') { ph.dataset.state = ''; return; }
       if (ph.dataset.state !== 'ok') return;
       const img = ph.querySelector('img'); if (img) img.remove();
       const n = +ph.dataset.n, url = `docs/${id}/${n}.enc?h=${d.h[n - 1]}`;
       const u = blobs.get(url); if (u) { URL.revokeObjectURL(u); blobs.delete(url); }
       ph.dataset.state = '';
     }
-    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) load(e.target); else unload(e.target); }), { rootMargin: '2500px 0px' });
+    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) load(e.target); else unload(e.target); }), { rootMargin: '1200px 0px' });
     let cur = start || 1, saveT = 0;
     const seen = new IntersectionObserver(es => {
       es.forEach(e => { if (e.isIntersecting) cur = +e.target.dataset.n; });
