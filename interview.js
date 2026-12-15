@@ -905,7 +905,7 @@
   window.ivInterpEntry = function (s, dir) {
     return h('div', { class: 'iv-entries', style: 'margin-top:12px' },
       h('a', { class: 'hint-row iv-entry iv-e3', href: `#/practice/interp?listen=1&s=${s.id}&d=${dir}` }, h('span', { class: 'ic', html: I.speak }),
-        h('span', { class: 'grow' }, h('b', null, '听说模式'), h('div', { class: 'sub' }, `中译英看文字、英译中听声音，说完对照漏掉的要点 · 本周 ${weekListenCount()} / 2 次`)), h('span', { class: 'go' }, '开始 ›')));
+        h('span', { class: 'grow' }, h('b', null, '听说模式'), h('div', { class: 'sub' }, `说完对照漏掉的要点 · 本周 ${weekListenCount()}/2 次`)), h('span', { class: 'go' }, '开始 ›')));
   };
   window.ivRoute = function (page, mode, q) {
     if (mode === 'mock') { renderMock(page); return true; }

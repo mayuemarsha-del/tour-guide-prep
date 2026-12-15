@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '68139c52aa';
+const VER = '2e78586cdc';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -458,7 +458,19 @@ function speakBtn(label, getText, cls = 'btn soft sm', lang, getEls) {
   b.addEventListener('click', () => speak(getText(), b, lang, getEls && getEls()));
   return b;
 }
+/** 各练习页标题右侧的语速按钮：点一下换一档（慢 → 稍慢 → 正常），放进页面标题区，不单独占一行 */
 function speedSeg() {
+  const lab = () => (RATES.find(([, r]) => Math.abs(S.rate - r) < .01) || RATES[RATES.length - 1])[0];
+  const b = h('button', { type: 'button', class: 'speed-pill', 'aria-label': '朗读速度，点一下换一档' }, icon('speak'), h('span', null, '语速 ' + lab()));
+  b.addEventListener('click', () => {
+    const k = RATES.findIndex(([, r]) => Math.abs(S.rate - r) < .01), r = RATES[(k + 1) % RATES.length][1];
+    S.rate = r; store.set('rate', r); if (AUD && !AUD.paused) AUD.playbackRate = r;
+    b.lastChild.textContent = '语速 ' + lab(); toast('朗读速度：' + lab());
+  });
+  requestAnimationFrame(() => { const pg = b.closest('.page'), hd = pg && pg.querySelector('.head'); if (hd) hd.appendChild(b); });
+  return b;
+}
+function speedSegFull() {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': '朗读速度' });
   RATES.forEach(([lab, r]) => seg.appendChild(h('button', {
     type: 'button', class: Math.abs(S.rate - r) < .01 ? 'on' : '', onclick: e => {
@@ -932,7 +944,7 @@ function recPanel(opts) {
     if (r.url) el.append(h('audio', { controls: true, src: r.url, preload: 'auto' }));
     else el.append(h('div', { class: 'info' }, '这台设备不能保存录音回放。'));
     if (!r.recognized) {
-      const why = r.srError === 'denied' ? '语音识别没有权限（iPhone 需在「设置 > 隐私与安全性 > 语音识别」允许 Safari）。' : r.srError === 'capture' ? '识别时麦克风被占用，只保留了录音。' : '';
+      const why = r.srError === 'denied' ? (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? '语音识别没有权限（iPhone 需在「设置 > 隐私与安全性 > 语音识别」允许 Safari）。' : '这个浏览器的语音识别用不了（安卓手机的识别要连谷歌服务器，国内连不上）。') : r.srError === 'capture' ? '识别时麦克风被占用，只保留了录音。' : '';
       el.append(h('div', { class: 'info' }, why + '这台设备不支持自动评价，可以回放自己听。', ` 时长 ${fmtDur(r.duration)}`));
     }
     if (opts.onResult) opts.onResult(r, el);
@@ -1084,7 +1096,7 @@ function openSettings() {
       logoutRow),
     missing ? h('div', { class: 'info' }, '错题和卡片状态的云端功能还没开通，先存在这台设备，开通后会自动上传。') : null,
     h('div', { class: 'set-group' },
-      h('div', { class: 'set-row' }, h('span', null, '朗读速度'), speedSeg().lastChild),
+      h('div', { class: 'set-row' }, h('span', null, '朗读速度'), speedSegFull().lastChild),
       h('div', { class: 'set-row' }, h('span', null, '数据版本'), h('span', { class: 'muted' }, `${DATA.built} · ${VER}`))),
     DEBUG_DATE ? h('div', { class: 'info' }, `调试日期：${DEBUG_DATE}`) : null,
     h('button', { class: 'btn block', style: 'margin-top:16px', onclick: closeSheet }, '关闭'));
@@ -1517,11 +1529,11 @@ function practiceInterp(page, q) {
   const dir = q.d === 'en2zh' ? 'en2zh' : 'zh2en';
   add(page, backLink('#/practice', '练习'), h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '口译'), h('div', { class: 'sub' }, `${s.name} · 中译英 ${s.interp.zh2en.length} 句 · 英译中 ${s.interp.en2zh.length} 句`))));
   add(page, sightChips(s.id, x => `#/practice/interp?s=${x.id}&d=${dir}`));
-  add(page, h('div', { class: 'seg', style: 'margin:14px 0 6px' },
+  add(page, h('div', { class: 'seg', style: 'margin:12px 0 0' },
     h('button', { class: dir === 'zh2en' ? 'on' : '', onclick: () => { location.hash = `#/practice/interp?s=${s.id}&d=zh2en`; } }, '中译英'),
     h('button', { class: dir === 'en2zh' ? 'on' : '', onclick: () => { location.hash = `#/practice/interp?s=${s.id}&d=en2zh`; } }, '英译中')), speedSeg());
   if (window.ivInterpEntry) add(page, ivInterpEntry(s, dir)); // 模拟面试：听说模式入口
-  add(page, h('p', { class: 'sub', style: 'margin:14px 4px 10px' }, dir === 'zh2en' ? '看中文，用英语说出来，录音后看参考英文。' : '先听英文，用中文说出来，录音后看参考中文。'));
+  add(page, h('p', { class: 'sub', style: 'margin:16px 4px 10px' }, dir === 'zh2en' ? '看中文，用英语说出来，录音后看参考英文。' : '先听英文，用中文说出来，录音后看参考中文。'));
   s.interp[dir].forEach((it, k) => {
     const refBox = h('div', { hidden: true });
     if (dir === 'zh2en') {
@@ -1529,15 +1541,15 @@ function practiceInterp(page, q) {
       refBox.append(h('div', { class: 'sub', style: 'margin-top:10px' }, '参考英文'), refEn, h('div', { class: 'acts' }, speakBtn('朗读参考英文', () => it.en, undefined, undefined, () => refEn)));
       const rp = recPanel({ onResult: (r, el) => { refBox.hidden = false; if (r.recognized && r.transcript) el.append(h('div', { class: 'result' }, h('div', { class: 'score' }, h('span', { class: 'tag red' }, `说对 ${align(it.en, r.transcript).correct} / 共 ${align(it.en, r.transcript).total} 个词`)), diffView(align(it.en, r.transcript)))); } });
       add(page, h('div', { class: 'para' }, h('div', { class: 'meta' }, h('span', { class: 'tag red' }, `第 ${k + 1} 句`)), h('p', { class: 'zh' }, tx(it.zh)),
-        h('div', { class: 'acts' }, rp.button, h('button', { class: 'btn sm', onclick: () => { refBox.hidden = !refBox.hidden; } }, '看参考英文')), rp.el, refBox));
+        h('div', { class: 'acts grid2' }, rp.button, h('button', { class: 'btn soft sm', onclick: () => { refBox.hidden = !refBox.hidden; } }, '看参考英文')), rp.el, refBox));
     } else {
       const enBox = h('p', { class: 'en-text', lang: 'en', hidden: true }, tx(it.en));
       refBox.append(h('div', { class: 'sub', style: 'margin-top:10px' }, '参考中文'), h('p', { class: 'zh' }, tx(it.zh)));
       const rp = recPanel({ lang: 'zh-CN', onResult: (r, el) => { refBox.hidden = false; enBox.hidden = false; if (r.recognized && r.transcript) el.append(h('div', { class: 'info' }, '你说的：' + r.transcript)); } });
       add(page, h('div', { class: 'para' }, h('div', { class: 'meta' }, h('span', { class: 'tag red' }, `第 ${k + 1} 句`)), enBox,
-        h('div', { class: 'acts' }, speakBtn('朗读英文', () => it.en, 'btn primary sm', undefined, () => enBox), rp.button,
-          h('button', { class: 'btn sm', onclick: () => { enBox.hidden = !enBox.hidden; } }, '显示英文'),
-          h('button', { class: 'btn sm', onclick: () => { refBox.hidden = !refBox.hidden; } }, '看参考中文')), rp.el, refBox));
+        h('div', { class: 'acts grid2' }, speakBtn('朗读英文', () => it.en, 'btn primary sm', undefined, () => enBox), rp.button,
+          h('button', { class: 'btn soft sm', onclick: () => { enBox.hidden = !enBox.hidden; } }, '显示英文'),
+          h('button', { class: 'btn soft sm', onclick: () => { refBox.hidden = !refBox.hidden; } }, '看参考中文')), rp.el, refBox));
     }
   });
 }
