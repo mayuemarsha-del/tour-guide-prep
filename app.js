@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '2e78586cdc';
+const VER = '2ac61a86ae';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1606,6 +1606,8 @@ function mistakeItem(m, isMastered) {
   const toggle = () => {
     if (!open && misOpenClose && misOpenClose !== close) misOpenClose();
     setOpen(!open); misOpenClose = open ? close : null;
+    // 展开后把这道题的顶部挪到屏幕上方（上一道收起会让位置跳动）
+    if (open) requestAnimationFrame(() => { const el = detail.parentNode; if (!el) return; const t = el.getBoundingClientRect().top; if (t < 8 || t > window.innerHeight * 0.3) window.scrollTo({ top: window.scrollY + t - 12, behavior: 'smooth' }); });
   };
   const fill = () => {
     acts.innerHTML = '';
