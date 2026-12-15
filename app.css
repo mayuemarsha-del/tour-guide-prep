@@ -491,3 +491,34 @@ audio{width:100%;height:44px;margin:8px 0 4px}
 .wp-add{min-height:36px;padding:0 12px;border:1px solid var(--ring);border-radius:10px;background:transparent;color:var(--fg);font-size:15px;font-weight:600;cursor:pointer}
 .wp-add.on{background:var(--c-english);color:var(--c-english-ink);border-color:transparent}
 [lang="en"],.mis .q,.review .q,.review .a{-webkit-touch-callout:default}
+/* 练习首页：三组 */
+.sec-title.prac-first{margin-top:4px}
+.iv-e0{background:var(--accent)}
+.iv-e0,.iv-e0 .sub,.iv-e0 .go{color:var(--accent-ink)}
+.sec-title + .iv-entries,.sec-title + .modes.bank-modes{margin-top:0}
+/* 错题列表：展开详情 */
+.mis.open .q{display:block;-webkit-line-clamp:unset;overflow:visible}
+.mis-detail .a{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;background:var(--surface2);border-radius:var(--r-sm);padding:10px 12px;margin:8px 0 0}
+.mis-detail .a .sub{white-space:normal;margin-bottom:2px}
+.mis-detail .en-text{margin:0;white-space:normal}
+.mis-detail .acts{justify-content:flex-start;margin-top:6px}
+/* 计划首页：月份横向滑动、四个资料入口 */
+.month-strip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.month-strip::-webkit-scrollbar{display:none}
+.month-strip .month{flex:0 0 92px;min-height:84px;scroll-snap-align:start;padding:10px 12px}
+.month-strip .month span{font-size:13px;white-space:nowrap}
+.month-strip .month.cur{outline:2.5px solid var(--fg);outline-offset:-2.5px}
+.plan-now b{font-size:18px}
+.plan-groups{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plan-grp{display:flex;flex-direction:column;gap:4px;min-height:120px;padding:14px;border-radius:var(--r);text-decoration:none;color:var(--fg);background:var(--surface2)}
+.plan-grp b{font-family:var(--font-round);font-size:18px;font-weight:800}
+.plan-grp span{font-size:14px;color:var(--fg2);line-height:1.4;flex:1}
+.plan-grp em{font-style:normal;font-size:13px;font-weight:600;color:var(--fg2)}
+.pg-overview{background:var(--c-interview)}.pg-sights{background:var(--c-english)}.pg-cards{background:var(--c-written)}.pg-raw{background:var(--c-peach)}
+/* 长文档：章节标签吸顶 */
+.doc .doc-tabs{position:sticky;top:0;z-index:5;background:var(--bg);margin:8px -16px 12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.doc .doc-tabs .chip{white-space:nowrap}
+.doc .doc-panel > :first-child{margin-top:0}
+.modes:not(.bank-modes) .mode{min-height:128px}
+.modes:not(.bank-modes) .mode b{margin-top:8px}
+.modes.bank-modes.two-entry .mode:nth-child(1),.modes.bank-modes.two-entry .mode:nth-child(2){min-height:128px}

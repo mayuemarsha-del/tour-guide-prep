@@ -1,10 +1,10 @@
 // 离线缓存：同源文件先走网络，失败时用缓存；Supabase 请求不缓存
-const CACHE = 'guide-7a250e589c';
-const CORE = ['./', 'index.html', 'app.js?v=7a250e589c', 'app.css?v=7a250e589c', 'mindmap.js?v=7a250e589c', 'mindmap.css?v=7a250e589c', 'interview.js?v=7a250e589c', 'interview.css?v=7a250e589c', 'bank.js?v=7a250e589c', 'bank.css?v=7a250e589c', 'docs.js?v=7a250e589c', 'docs.css?v=7a250e589c', 'data.json?v=7a250e589c', 'dict.json?v=7a250e589c', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
+const CACHE = 'guide-acf7dc67e0';
+const CORE = ['./', 'index.html', 'app.js?v=acf7dc67e0', 'app.css?v=acf7dc67e0', 'mindmap.js?v=acf7dc67e0', 'mindmap.css?v=acf7dc67e0', 'interview.js?v=acf7dc67e0', 'interview.css?v=acf7dc67e0', 'bank.js?v=acf7dc67e0', 'bank.css?v=acf7dc67e0', 'docs.js?v=acf7dc67e0', 'docs.css?v=acf7dc67e0', 'data.json?v=acf7dc67e0', 'dict.json?v=acf7dc67e0', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all([c.add(CDN).catch(() => {}), c.add('bank.enc?v=7a250e589c').catch(() => {})]))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE).then(() => Promise.all([c.add(CDN).catch(() => {}), c.add('bank.enc?v=acf7dc67e0').catch(() => {}), c.add('pages.json?v=acf7dc67e0').catch(() => {})]))).then(() => self.skipWaiting()));
 });
 const DOCS = 'guide-docs'; // 资料页：地址带内容校验值，内容变了地址就变，所以先用缓存，换版本也不清
 self.addEventListener('activate', e => {
@@ -20,10 +20,22 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(DOCS).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
     return;
   }
-  e.respondWith(
-    fetch(req).then(res => {
+  if (same && /\/tts\/[0-9a-z]+\.m4a$/.test(url.pathname)) return; // 朗读音频交给浏览器自己的缓存（播放器会分段请求，不适合放进离线缓存）
+  // 带版本号（?v=）的文件内容不会变：先用手机里存的，没有才下载。国内访问 GitHub 时快时慢，先等网络会让页面空白很久
+  if (same && url.searchParams.has('v')) {
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { if (res.ok) c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  // 其余（网页入口等）：先上网取新的，3 秒没回来就用手机里存的，网络回来后再更新存的那份
+  e.respondWith(new Promise(resolve => {
+    let done = false;
+    const fromCache = () => caches.match(req, { ignoreSearch: false }).then(r => r || caches.match(req, { ignoreSearch: true }));
+    const net = fetch(req).then(res => {
       if (res.ok && (same || req.url === CDN)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: false }).then(r => r || caches.match(req, { ignoreSearch: true })))
-  );
+    });
+    const timer = setTimeout(() => fromCache().then(r => { if (r && !done) { done = true; resolve(r); } }), 3000);
+    net.then(res => { if (!done) { done = true; clearTimeout(timer); resolve(res); } })
+      .catch(() => fromCache().then(r => { if (!done) { done = true; clearTimeout(timer); resolve(r || Response.error()); } }));
+  }));
 });

@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '7a250e589c';
+const VER = 'acf7dc67e0';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -266,7 +266,7 @@ const activeMistakes = () => Object.values(S.mistakes).filter(m => !m.mastered);
 const dueMistakes = () => activeMistakes().filter(m => m.next_review <= today());
 
 /* ================================================================ 语音：朗读 */
-const TTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+const TTS = !!window.speechSynthesis && typeof SpeechSynthesisUtterance !== 'undefined';
 let speakingBtn = null;
 function pickVoice(lang) {
   const vs = speechSynthesis.getVoices();
@@ -275,6 +275,30 @@ function pickVoice(lang) {
     || vs.find(v => v.lang.toLowerCase().replace('_', '-') === want) || vs.find(v => v.lang.toLowerCase().startsWith(want.slice(0, 2))) || null;
 }
 if (TTS) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
+/* ---------- 录好的朗读音频：手机没有系统朗读（小米自带浏览器等，或有接口但没装语音）时用 ----------
+ * 音频由 build_tts.py 用 Mac 语音按句生成，放在 tts/<哈希>.m4a；哈希算法和 build_tts.py 的 cyrb53/key 一致。
+ * 单个词（没有空格）先转小写再算，所以点词朗读不分大小写。朗读速度用播放速度实现。 */
+function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0, ch; i < str.length; i++) {
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+function ttsKey(lang, t) {
+  t = t.trim().replace(/\s+/g, ' ');
+  if (lang.startsWith('en') && t.indexOf(' ') < 0) t = t.toLowerCase();
+  return cyrb53(lang + '|' + t).toString(36);
+}
+const AUD = typeof Audio !== 'undefined' ? new Audio() : null;
+/** 用录好的音频还是系统朗读：没有朗读接口，或者有接口但一个声音都没有 */
+const useClips = () => !!AUD && (!TTS || speechSynthesis.getVoices().length === 0);
 /* ---------- 跟读高亮：朗读时高亮正在读的词，并让它停在屏幕中间偏上 ----------
  * 有显示英文的元素时，按句拆成多个 utterance 依次读（每句开始时读取当前语速，改速后下一句生效）；
  * 每句里用 onboundary 的 charIndex 定位单词。开读 1.5 秒内一次 boundary 都没有（iOS 部分声音），改为整句高亮。 */
@@ -340,6 +364,7 @@ function followSpan(sp) {
 function stopSpeak() {
   if (rd) { rd.dead = true; clearTimeout(rd.tm); rd = null; }
   if (TTS) speechSynthesis.cancel();
+  if (AUD) AUD.pause();
   clearReadHl();
   if (speakingBtn) { speakingBtn.classList.remove('on'); setBtnLabel(speakingBtn, speakingBtn.dataset.label); speakingBtn = null; }
 }
@@ -347,8 +372,8 @@ function setBtnLabel(btn, text) { const l = btn.querySelector('.l'); if (l) l.te
 /**
  * speak(text, btn, lang, els)：els 是页面上显示这段英文的元素（一个或一组），给了就跟读高亮。
  */
-function speak(text, btn, lang = 'en-US', els) {
-  if (!TTS) { toast('这台设备不支持朗读'); return; }
+function speak(text, btn, lang = 'en-US', els, done) {
+  if (!TTS && !AUD) { toast('这台设备不支持朗读'); if (done) done(); return; }
   const same = speakingBtn && speakingBtn === btn;
   stopSpeak();
   if (same) return;
@@ -356,14 +381,15 @@ function speak(text, btn, lang = 'en-US', els) {
     btn.dataset.label = btn.dataset.label || (btn.querySelector('.l') || btn).textContent;
     speakingBtn = btn; btn.classList.add('on'); setBtnLabel(btn, '停止');
   }
-  const finish = () => { if (speakingBtn === btn && btn) { btn.classList.remove('on'); setBtnLabel(btn, btn.dataset.label); speakingBtn = null; } clearReadHl(); rd = null; };
+  const finish = () => { if (speakingBtn === btn && btn) { btn.classList.remove('on'); setBtnLabel(btn, btn.dataset.label); speakingBtn = null; } clearReadHl(); rd = null; if (done) done(); };
   els = (els ? [].concat(els) : []).filter(Boolean);
   const map = els.length ? mapWords(text, els) : null;
+  if (useClips()) { playClips(text, lang, map, finish); return; }
   const voice = pickVoice(lang);
   const mk = t => { const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.rate = S.rate; if (voice) u.voice = voice; return u; };
   if (!map) {                                   // 页面上没有对应文字：整段读，不高亮
     const u = mk(text);
-    if (btn) u.onend = u.onerror = finish;
+    u.onend = u.onerror = finish;
     speechSynthesis.speak(u);
     return;
   }
@@ -399,6 +425,33 @@ function speak(text, btn, lang = 'en-US', els) {
   };
   next();
 }
+/** 录好的音频按句依次播放；有页面文字时整句高亮。没录到的句子跳过，一句都没有时提示。 */
+function playClips(text, lang, map, finish) {
+  const sents = splitSentences(text).filter(x => x.t.trim());
+  const words = []; { let m; const re = /\S+/g; while ((m = re.exec(text))) words.push({ s: m.index, e: m.index + m[0].length }); }
+  const sess = rd = { dead: false, i: 0, miss: 0 };
+  const light = (from, to) => {
+    clearReadHl(); if (!map) return;
+    let first = null;
+    words.forEach((w, k) => { if (w.e > from && w.s < to) (map[k] || []).forEach(sp => { sp.classList.add('sen'); first = first || sp; }); });
+    followSpan(first);
+  };
+  const next = () => {
+    if (sess.dead) return;
+    if (sess.i >= sents.length) { if (sess.miss === sents.length) toast('这段还没有录好的声音'); finish(); return; }
+    const sen = sents[sess.i++];
+    let moved = false;
+    const go = miss => { if (moved || sess.dead) return; moved = true; if (miss) sess.miss++; next(); };
+    AUD.onended = () => go(false);
+    AUD.onerror = () => go(true);
+    AUD.src = 'tts/' + ttsKey(lang, sen.t) + '.m4a';
+    AUD.playbackRate = AUD.defaultPlaybackRate = lang.startsWith('zh') ? 1 : S.rate;
+    light(sen.s, sen.s + sen.t.length);
+    const p = AUD.play();
+    if (p && p.catch) p.catch(e => { if (e && e.name === 'AbortError') return; go(true); });
+  };
+  next();
+}
 function speakBtn(label, getText, cls = 'btn soft sm', lang, getEls) {
   const b = h('button', { type: 'button', class: cls }, icon('speak'), h('span', { class: 'l' }, label));
   b.dataset.label = label;
@@ -409,7 +462,7 @@ function speedSeg() {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': '朗读速度' });
   RATES.forEach(([lab, r]) => seg.appendChild(h('button', {
     type: 'button', class: Math.abs(S.rate - r) < .01 ? 'on' : '', onclick: e => {
-      S.rate = r; store.set('rate', r); seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget));
+      S.rate = r; store.set('rate', r); if (AUD && !AUD.paused) AUD.playbackRate = r; seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget));
     }
   }, lab)));
   return h('div', { class: 'speed' }, h('span', { class: 'sub' }, '朗读速度'), seg);
@@ -1225,15 +1278,17 @@ function renderPractice(page, seg, q) {
   add(page, h('div', { class: 'head' }, h('h1', { class: 'title' }, '练习')));
   const total = DATA.parts.reduce((s, p) => s + p.sections.reduce((a, x) => a + x.cards.length, 0), 0);
   const M = (href, ic, title, desc) => h('a', { class: 'mode', href }, h('span', { class: 'ic', html: I[ic] }), h('b', null, title), h('span', null, desc));
-  add(page, h('div', { class: 'modes' },
+  // 分三组：口语四个方块；录音和模拟（列表行）；笔试（题库、数字卡）。朗读速度在各练习页和设置里调，这里不放
+  add(page, h('div', { class: 'sec-title prac-first' }, h('span', null, '口语')), h('div', { class: 'modes' },
     M('#/practice/tour', 'tour', '导游词', '看中文说英文，逐段录音对照'),
     M('#/practice/qa', 'cards', '问答卡', `听英文问题直接答，共 ${total} 张`),
     M('#/practice/words', 'words', '单词', '主题词表和我的生词，点一下听发音'),
-    M('#/practice/interp', 'interp', '口译', '中译英、英译中'),
-    M('#/practice/tour?full=1', 'mic', '录音', '整篇导游词计时录音，目标 7–8 分钟')));
-  if (window.ivPracticeEntries) add(page, ivPracticeEntries()); // 模拟面试：入口
-  if (window.bankEntry) add(page, bankEntry()); // 题库
-  add(page, speedSeg());
+    M('#/practice/interp', 'interp', '口译', '中译英、英译中')));
+  const rows = window.ivPracticeEntries ? ivPracticeEntries() : h('div', { class: 'iv-entries' });
+  rows.prepend(h('a', { class: 'hint-row iv-entry iv-e0', href: '#/practice/tour?full=1' }, h('span', { class: 'ic', html: I.tour }),
+    h('span', { class: 'grow' }, h('b', null, '整篇录音'), h('div', { class: 'sub' }, '计时讲一整篇，目标 7–8 分钟')), h('span', { class: 'go' }, '开始 ›')));
+  add(page, h('div', { class: 'sec-title' }, h('span', null, '录音和模拟')), rows);
+  if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')), bankEntry()); // 题库
   if (!SR) add(page, h('div', { class: 'info', style: 'margin-top:16px' }, '这台设备不支持自动评价，可以录音后回放自己听。'));
 }
 function backLink(href, text) { return h('a', { class: 'back', href }, '‹ ', text); }
@@ -1522,8 +1577,20 @@ function dueLabel(m) {
 }
 function mistakeItem(m, isMastered) {
   const acts = h('div', { class: 'acts', style: 'margin-top:6px' });
+  // 详情：正确答案、为什么错；问答卡来的错题再给英文答案和朗读。点题目或「看详情」展开
+  const card = m.card_id && !String(m.card_id).startsWith('bank:') ? DATA.parts.flatMap(p => partCards(p)).find(c => c.id === m.card_id) : null;
+  const aenIn = card && card.aen && (m.answer || '').includes(card.aen.slice(0, 40)); // 答案里已经带英文：只给朗读按钮
+  const aenEl = card && card.aen && !aenIn ? h('p', { class: 'en-text', lang: 'en' }, tx(card.aen)) : null;
+  const detail = h('div', { class: 'mis-detail', hidden: true },
+    m.answer ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '正确答案'), tx(m.answer), aenIn ? h('div', { class: 'acts' }, speakBtn('朗读英文答案', () => card.aen)) : null) : null,
+    m.note ? h('div', { class: 'a' }, h('div', { class: 'sub' }, m.source === 'card' ? '来源' : '为什么错'), tx(m.note)) : null,
+    aenEl ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '英文答案'), aenEl, h('div', { class: 'acts' }, speakBtn('朗读英文答案', () => card.aen, undefined, undefined, () => aenEl))) : null,
+    !m.answer && !m.note && !aenEl && !aenIn ? h('div', { class: 'a sub' }, '添加时没有填答案。') : null);
+  let open = false;
+  const toggle = () => { open = !open; detail.hidden = !open; detail.parentNode && detail.parentNode.classList.toggle('open', open); fill(); };
   const fill = () => {
     acts.innerHTML = '';
+    acts.append(h('button', { class: 'btn soft sm', onclick: toggle }, open ? '收起' : '看详情'), h('span', { class: 'grow' }));
     if (isMastered) acts.append(h('button', { class: 'btn ghost sm', onclick: () => { Object.assign(m, { mastered: false, correct_streak: 0, interval_step: 0, next_review: addDays(today(), 1) }); saveMistake(m); route(true); } }, '重新复习'));
     acts.append(h('button', { class: 'btn ghost sm', onclick: () => {
       acts.innerHTML = '';
@@ -1537,7 +1604,7 @@ function mistakeItem(m, isMastered) {
   return h('div', { class: 'mis' },
     h('div', { class: 'row' }, h('span', { class: 'tag gold' }, m.subject), isMastered ? h('span', { class: 'tag green' }, '已掌握') : h('span', { class: dc }, dl),
       h('span', { class: 'grow' }), h('span', { class: 'dots', 'aria-label': `连续答对 ${m.correct_streak} 次` }, [0, 1, 2].map(k => h('i', { class: k < m.correct_streak ? 'on' : '' })))),
-    h('div', { class: 'q' }, tx(m.question)), acts);
+    h('div', { class: 'q', style: 'cursor:pointer', onclick: e => { if (!e.target.closest('.rw,button')) toggle(); } }, tx(m.question)), detail, acts);
 }
 function mistakeForm(page) {
   let subject = misFilter !== '全部' ? misFilter : '全国导游基础知识';
@@ -1578,7 +1645,7 @@ function mistakeReview(page, list) {
     }
     const m = queue[0];
     const ans = h('div', { hidden: true },
-      m.answer ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '正确答案'), tx(m.answer)) : null,
+      m.answer ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '正确答案'), tx(m.answer), aenIn ? h('div', { class: 'acts' }, speakBtn('朗读英文答案', () => card.aen)) : null) : null,
       m.note ? h('div', { class: 'a' }, h('div', { class: 'sub' }, m.source === 'card' ? '来源' : '为什么错'), tx(m.note)) : null);
     const judge = h('div', { class: 'judge', hidden: true },
       h('button', { class: 'btn rec', onclick: () => { reviewMistake(m, false); done.n++; queue.shift(); next(); } }, '答错'),
@@ -1624,24 +1691,45 @@ function renderPlan(page, id) {
   }
   const byId = Object.fromEntries(PAGES.map(p => [p.id, p]));
   const p = id && byId[id];
+  const GRP = { overview: '总览', sights: '讲解景点', cards: '问答卡', raw: '原始资料' };
+  const grpSlug = g => Object.keys(GRP).find(k => GRP[k] === g);
+  const shown = PAGES.filter(x => !x.hidden);
+  const gm = /^g-(\w+)$/.exec(id || '');
+  if (gm && GRP[gm[1]]) { // 分组列表：景点、问答卡、总览、原始资料
+    add(page, backLink('#/plan', '计划'), h('div', { class: 'head' }, h('h1', { class: 'title' }, GRP[gm[1]])));
+    const box = h('div', { class: 'card plan-list', style: 'padding:4px 16px' });
+    shown.filter(x => x.group === GRP[gm[1]]).forEach(x => box.appendChild(h('a', { href: '#/plan/' + x.id }, x.title)));
+    add(page, box);
+    return;
+  }
   if (!p) {
+    // 计划首页：一屏内看完。现在该看的月份在最上面，月份横向滑动，其余资料收成四个入口
     add(page, h('div', { class: 'head band band-plan' }, h('div', null, h('h1', { class: 'title' }, '计划'), h('div', { class: 'sub' }, '每月任务、景点素材和原始资料')), h('button', { class: 'icon-btn', 'aria-label': '设置', onclick: openSettings, html: I.gear })));
-    const m = today().slice(0, 7);
-    const cur = PAGES.find(x => x.id === 'm' + m.slice(5) && m.startsWith('2027'));
-    if (cur) add(page, h('a', { class: 'hint-row mc' + (+cur.id.slice(1) % 5), href: '#/plan/' + cur.id }, h('span', { class: 'grow' }, h('div', { class: 'sub' }, '本月'), h('b', null, cur.title)), h('span', { class: 'go' }, '打开 ›')));
+    const months = shown.filter(x => x.group === '按月计划');
+    const t = today(), mNum = x => { const mm = /^m(\d+)$/.exec(x.id); return mm ? +mm[1] : 0; };
+    let cur = null, lab = '本月';
+    if (t < DATA.start) { cur = months.find(x => mNum(x) === 1); lab = `${cn(DATA.start)}开始`; }
+    else if (t > DATA.end) cur = months[months.length - 1];
+    else cur = months.find(x => mNum(x) === +t.slice(5, 7) && t.startsWith('2027'));
+    if (cur) add(page, h('a', { class: 'hint-row plan-now mc' + (mNum(cur) % 5), href: '#/plan/' + cur.id }, h('span', { class: 'grow' }, h('div', { class: 'sub' }, lab), h('b', null, cur.title)), h('span', { class: 'go' }, '打开 ›')));
     add(page, h('a', { class: 'hint-row', href: '#/plan/map' }, h('span', { class: 'grow' }, h('div', { class: 'sub' }, '整体要学什么、现在学到哪'), h('b', null, '知识地图')), h('span', { class: 'go' }, '打开 ›'))); // 知识地图：计划页入口
-    let grp = null, box = null;
-    PAGES.filter(x => !x.hidden).forEach(x => {
-      const monthly = x.group === '按月计划';
-      if (x.group !== grp) { grp = x.group; add(page, h('div', { class: 'sec-title' }, h('span', null, grp))); box = monthly ? h('div', { class: 'month-grid' }) : h('div', { class: 'card plan-list', style: 'padding:4px 16px' }); page.appendChild(box); }
-      if (monthly) { const mm = /^m(\d+)$/.exec(x.id); box.appendChild(h('a', { class: 'month mc' + (mm ? +mm[1] % 5 : 'x'), href: '#/plan/' + x.id }, mm ? h('b', null, +mm[1], h('small', null, ' 月')) : h('b', { class: 'w' }, '全年'), h('span', null, mm ? '任务和产出' : x.title))); }
-      else box.appendChild(h('a', { href: '#/plan/' + x.id }, x.title));
-    });
+    add(page, h('div', { class: 'sec-title' }, h('span', null, '按月计划'), h('span', null, '左右滑动')));
+    const strip = h('div', { class: 'month-strip' });
+    months.forEach(x => { const n = mNum(x); strip.appendChild(h('a', { class: 'month mc' + (n ? n % 5 : 'x') + (x === cur ? ' cur' : ''), href: '#/plan/' + x.id }, n ? h('b', null, n, h('small', null, ' 月')) : h('b', { class: 'w' }, '全年'), h('span', null, n ? '任务和产出' : x.title))); });
+    add(page, strip);
+    requestAnimationFrame(() => { const c = strip.querySelector('.cur'); if (c) strip.scrollLeft += c.getBoundingClientRect().left - strip.getBoundingClientRect().left - 16; });
+    add(page, h('div', { class: 'sec-title' }, h('span', null, '素材和资料')));
+    const DESC = { overview: '总体计划、考试要求、素材方案、购买资料', sights: '6 个景点的导游词素材和译名表', cards: '第 7–24 部分问答参考资料', raw: '官方文件、法规和英文素材' };
+    add(page, h('div', { class: 'plan-groups' }, Object.keys(GRP).map(k => {
+      const n = shown.filter(x => x.group === GRP[k]).length;
+      return h('a', { class: 'plan-grp pg-' + k, href: '#/plan/g-' + k }, h('b', null, GRP[k]), h('span', null, DESC[k]), h('em', null, n + ' 项'));
+    })));
     add(page, h('p', { class: 'sub', style: 'margin:16px 4px' }, '这里的勾选只记在这台设备上。'));
     return;
   }
   const parent = p.parent ? byId[p.parent] : null;
-  add(page, backLink(parent ? '#/plan/' + parent.id : '#/plan', parent ? parent.title : '计划'));
+  const gs = !parent && p.group !== '按月计划' ? grpSlug(p.group) : null;
+  add(page, backLink(parent ? '#/plan/' + parent.id : gs ? '#/plan/g-' + gs : '#/plan', parent ? parent.title : gs ? GRP[gs] : '计划'));
   const doc = h('article', { class: 'doc' });
   if (p.txt !== undefined) add(doc, h('h1', null, p.title), h('div', { class: 'raw' }, tx(p.txt)));
   else doc.innerHTML = window.marked ? marked.parse(p.md, { gfm: true }) : '<pre></pre>';
@@ -1666,12 +1754,57 @@ function renderPlan(page, id) {
     cb.setAttribute('aria-label', '标记完成');
     cb.addEventListener('change', () => { const c = store.get('planChecks', {}); if (cb.checked) c[key] = 1; else delete c[key]; store.set('planChecks', c); if (li) li.classList.toggle('done', cb.checked); });
   });
+  const tabs = sectionize(doc, p.id);
   add(page, doc);
-  const list = p.hidden ? PAGES.filter(x => x.hidden && x.parent === p.parent) : PAGES.filter(x => !x.hidden);
+  if (tabs) tabs();
+  const list = p.hidden ? PAGES.filter(x => x.hidden && x.parent === p.parent) : shown.filter(x => x.group === p.group);
   const k = list.indexOf(p), prev = list[k - 1], next = list[k + 1];
   add(page, h('div', { class: 'pager' },
     prev ? h('a', { href: '#/plan/' + prev.id }, h('span', null, '上一页'), prev.title) : h('span'),
     next ? h('a', { class: 'next', href: '#/plan/' + next.id }, h('span', null, '下一页'), next.title) : null));
+}
+
+/** 长文档按章节分成标签：一次只显示一章，标签条吸顶。
+ *  二级标题有 3 个以上才分；某章下面几乎只有三级标题时（如「要看的资料」下的笔试、面试），三级标题各自成一个标签。
+ *  上次选的标签记在本机 planTab。返回一个函数，文档放进页面后调用，用来滚到上次的位置。 */
+function sectionize(doc, pid) {
+  const kids = [...doc.children];
+  if (kids.filter(e => e.tagName === 'H2').length < 3) return null;
+  const head = [], secs = []; let cur = null;
+  kids.forEach(e => { if (e.tagName === 'H2') secs.push(cur = { hd: e, els: [] }); else if (cur) cur.els.push(e); else head.push(e); });
+  const out = [];
+  secs.forEach(sc => {
+    const h3 = sc.els.map((e, i) => e.tagName === 'H3' ? i : -1).filter(i => i >= 0);
+    if (h3.length >= 2 && h3[0] <= 1) {
+      const intro = sc.els.slice(0, h3[0]);
+      h3.forEach((st, k) => out.push({ hd: sc.els[st], els: (k === 0 ? intro : []).concat(sc.els.slice(st + 1, h3[k + 1] !== undefined ? h3[k + 1] : sc.els.length)) }));
+    } else out.push(sc);
+  });
+  const label = t => t.trim().replace(/^[一二三四五六七八九十]+、\s*/, '').replace(/^\d+\.\s*/, '').replace(/^先读一遍/, '');
+  const saved = store.get('planTab', {})[pid];
+  let on = Math.min(Math.max(saved || 0, 0), out.length - 1);
+  const strip = h('div', { class: 'chips scroll doc-tabs', role: 'tablist' });
+  const panels = out.map(sc => { const d = h('div', { class: 'doc-panel', role: 'tabpanel' }); sc.els.forEach(e => d.appendChild(e)); sc.hd.remove(); return d; });
+  const btns = out.map((sc, i) => h('button', { type: 'button', role: 'tab', class: 'chip', onclick: () => pick(i, true) }, label(sc.hd.textContent)));
+  btns.forEach(b => strip.appendChild(b));
+  function pick(i, user) {
+    on = i;
+    btns.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+    panels.forEach((d, k) => { d.hidden = k !== i; });
+    const T = store.get('planTab', {}); T[pid] = i; store.set('planTab', T);
+    if (user) {
+      btns[i].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      const top = strip.getBoundingClientRect().top;
+      if (top < 0 || strip.classList.contains('stuck')) window.scrollTo({ top: window.scrollY + doc.querySelector('.doc-tabs-anchor').getBoundingClientRect().top - 4 });
+    }
+  }
+  doc.innerHTML = '';
+  head.forEach(e => doc.appendChild(e));
+  doc.appendChild(h('div', { class: 'doc-tabs-anchor' }));
+  doc.appendChild(strip);
+  panels.forEach(d => doc.appendChild(d));
+  pick(on, false);
+  return () => { if (on) requestAnimationFrame(() => btns[on].scrollIntoView({ inline: 'center', block: 'nearest' })); };
 }
 
 /* ================================================================ 启动 */

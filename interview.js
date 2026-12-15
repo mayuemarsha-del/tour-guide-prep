@@ -20,6 +20,7 @@
   /* ================================================================ 朗读题目（等读完再返回） */
   function say(text, lang) {
     return new Promise(res => {
+      if (useClips()) { speak(text, null, lang, null, () => res(true)); return; }
       if (!TTS) { toast('这台设备不支持朗读'); res(false); return; }
       stopSpeak();
       const u = new SpeechSynthesisUtterance(text);
