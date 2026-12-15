@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json / pages.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = 'acf7dc67e0';
+const VER = '68139c52aa';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1543,8 +1543,9 @@ function practiceInterp(page, q) {
 }
 
 /* ================================================================ 错题 */
-let misFilter = '全部', misView = 'list';
+let misFilter = '全部', misView = 'list', misOpenClose = null; // misOpenClose：收起当前展开的那道错题
 function renderMistakes(page, q) {
+  misOpenClose = null;
   if (q.review === '1' && misView === 'list') { misView = 'review'; history.replaceState(null, '', location.pathname + location.search + '#/mistakes'); }
   const act = activeMistakes(), due = dueMistakes(), mastered = Object.values(S.mistakes).filter(m => m.mastered);
   add(page, h('div', { class: 'head band band-mis' }, h('div', null, h('h1', { class: 'title' }, '错题'), h('div', { class: 'sub' }, `今天到期 ${due.length} · 正在复习 ${act.length} · 已掌握 ${mastered.length}`)),
@@ -1587,7 +1588,13 @@ function mistakeItem(m, isMastered) {
     aenEl ? h('div', { class: 'a' }, h('div', { class: 'sub' }, '英文答案'), aenEl, h('div', { class: 'acts' }, speakBtn('朗读英文答案', () => card.aen, undefined, undefined, () => aenEl))) : null,
     !m.answer && !m.note && !aenEl && !aenIn ? h('div', { class: 'a sub' }, '添加时没有填答案。') : null);
   let open = false;
-  const toggle = () => { open = !open; detail.hidden = !open; detail.parentNode && detail.parentNode.classList.toggle('open', open); fill(); };
+  // 同时只展开一道：展开这道时先收起上一道
+  const setOpen = v => { open = v; detail.hidden = !open; detail.parentNode && detail.parentNode.classList.toggle('open', open); fill(); };
+  const close = () => setOpen(false);
+  const toggle = () => {
+    if (!open && misOpenClose && misOpenClose !== close) misOpenClose();
+    setOpen(!open); misOpenClose = open ? close : null;
+  };
   const fill = () => {
     acts.innerHTML = '';
     acts.append(h('button', { class: 'btn soft sm', onclick: toggle }, open ? '收起' : '看详情'), h('span', { class: 'grow' }));
