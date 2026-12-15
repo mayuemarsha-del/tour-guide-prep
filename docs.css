@@ -47,3 +47,15 @@
 .dv-note-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* 长文字版：屏幕外的页先不排版，打开快 */
 .dv-text.ocr section.pg{content-visibility:auto;contain-intrinsic-size:auto 1400px}
+/* 考点和笔记入口 */
+.wr-list{padding:2px 0}
+.wr-row{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 16px}
+.wr-list .wr-row + .wr-toc + .wr-row,.wr-list .wr-row + .wr-row{border-top:1px solid var(--line)}
+.wr-row a.grow{display:block;min-height:48px;padding:6px 0;text-decoration:none;color:var(--fg)}
+.wr-row a.grow b{display:block;font-size:17px}
+.wr-row a.grow small{color:var(--muted);font-size:13px}
+.wr-tg{flex:none;min-height:36px;padding:0 12px;border:0;border-radius:18px;background:var(--surface2);color:var(--fg);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.wr-toc{display:flex;flex-direction:column;padding:0 0 6px;background:var(--surface2);margin:0 12px 8px;border-radius:12px}
+.wr-toc a{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 14px;text-decoration:none;color:var(--fg);font-size:15px;line-height:1.4}
+.wr-toc a + a{border-top:1px solid var(--line)}
+.wr-toc .go{color:var(--muted);font-size:13px;white-space:nowrap}

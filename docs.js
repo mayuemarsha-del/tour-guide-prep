@@ -76,11 +76,34 @@
     try { idx = await loadIndex(); } catch (e) { wait.remove(); lockedCard(page, e.message); return; }
     wait.remove();
     if (!document.body.contains(page)) return;
+    if (id === 'written') return writtenView(page, idx);
     if (idx.folders[id]) return folderView(page, idx, id);
     const d = idx.docs[id];
     if (!d) { add(page, h('div', { class: 'card' }, '这份资料没有找到，可能已经改名。')); return; }
     docView(page, d, id, q);
   };
+
+  /* 笔试资料入口：四科的必备考点和重点笔记（文字版），每本可展开章节直接跳 */
+  const WRITTEN = [['政策与法律法规', '3a957864d6cc', '556050c3e923'], ['导游业务', 'f341bff50e12', '69d26bd1381a'],
+    ['全国导游基础知识', 'a904fb81d495', '8a6afe511354'], ['地方导游基础知识', 'e7adfa56ad2f', '4c95dea51f66']];
+  function writtenView(page, idx) {
+    add(page, h('div', { class: 'head' }, h('div', null, h('h1', { class: 'title' }, '考点和笔记'))));
+    const P = pos();
+    WRITTEN.forEach(([subj, kid, nid]) => {
+      add(page, h('div', { class: 'sec-title' }, h('span', null, subj)));
+      const card = h('div', { class: 'card dv-list wr-list' });
+      [['必备考点', kid], ['重点笔记', nid]].forEach(([name, id]) => {
+        const d = idx.docs[id]; if (!d) return;
+        const last = P[id];
+        const toc = h('div', { class: 'wr-toc', hidden: true }, (d.toc || []).map(c => h('a', { href: `#/doc/${id}?p=${c.p}` }, h('span', { class: 'grow' }, c.t), h('span', { class: 'go' }, `第 ${c.p} 页`))));
+        const tg = (d.toc || []).length ? h('button', { type: 'button', class: 'wr-tg', 'aria-expanded': 'false', onclick: e => { e.preventDefault(); toc.hidden = !toc.hidden; tg.textContent = toc.hidden ? '章节 ▾' : '收起 ▴'; tg.setAttribute('aria-expanded', String(!toc.hidden)); } }, '章节 ▾') : null;
+        card.append(h('div', { class: 'wr-row' },
+          h('a', { class: 'grow', href: `#/doc/${id}` + (last > 1 ? `?p=${last}` : '') }, h('b', null, name), h('small', null, last > 1 ? `上次看到第 ${last} 页 · 共 ${d.pages} 页` : `共 ${d.pages} 页`)),
+          tg), toc);
+      });
+      add(page, card);
+    });
+  }
 
   function folderView(page, idx, id) {
     const f = idx.folders[id];

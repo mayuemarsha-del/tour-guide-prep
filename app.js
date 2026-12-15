@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = 'e9e9911d7b';
+const VER = '0c9c6d4590';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -1343,7 +1343,10 @@ function renderPractice(page, seg, q) {
   rows.prepend(h('a', { class: 'hint-row iv-entry iv-e0', href: '#/practice/tour?full=1' }, h('span', { class: 'ic', html: I.tour }),
     h('span', { class: 'grow' }, h('b', null, '整篇录音'), h('div', { class: 'sub' }, '计时讲一整篇，目标 7–8 分钟')), h('span', { class: 'go' }, '开始 ›')));
   add(page, h('div', { class: 'sec-title' }, h('span', null, '录音和模拟')), rows);
-  if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')), bankEntry()); // 题库
+  if (window.bankEntry) add(page, h('div', { class: 'sec-title' }, h('span', null, '笔试')),
+    h('a', { class: 'hint-row iv-entry iv-e4', href: '#/doc/written', style: 'margin-bottom:10px' }, h('span', { class: 'ic', html: I.cards }),
+      h('span', { class: 'grow' }, h('b', null, '考点和笔记'), h('div', { class: 'sub' }, '四科必备考点、重点笔记')), h('span', { class: 'go' }, '看 ›')),
+    bankEntry()); // 题库
 }
 function backLink(href, text) { return h('a', { class: 'back', href }, '‹ ', text); }
 function sightChips(cur, hrefFn) {
