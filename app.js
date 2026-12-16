@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '1c15258a89';
+const VER = '9631a94738';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -583,19 +583,6 @@ function speedSeg() {
   });
   requestAnimationFrame(() => { const pg = b.closest('.page'), hd = pg && pg.querySelector('.head'); if (hd) hd.appendChild(b); });
   return b;
-}
-/** 外观：跟随系统 / 亮色 / 暗色，存在本机 theme */
-function themeSeg() {
-  const cur = store.get('theme', 'auto');
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': '外观' });
-  [['auto', '跟随系统'], ['light', '亮色'], ['dark', '暗色']].forEach(([v, lab]) => seg.appendChild(h('button', {
-    type: 'button', class: cur === v ? 'on' : '', onclick: e => {
-      store.set('theme', v === 'auto' ? null : v);
-      if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
-      seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.currentTarget));
-    }
-  }, lab)));
-  return seg;
 }
 function speedSegFull() {
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': '朗读速度' });
@@ -1339,7 +1326,6 @@ function openSettings() {
       h('div', { class: 'set-row' }, h('span', null, '立即同步'), h('button', { class: 'btn soft sm', onclick: async e => { e.currentTarget.disabled = true; await pull(); closeSheet(); toast(S.offline ? '还是连不上，稍后会自动再试' : '已同步'); } }, '同步'))),
     missing ? h('div', { class: 'info' }, '错题和卡片状态的云端功能还没开通，先存在这台设备，开通后会自动上传。') : null,
     h('div', { class: 'set-group' },
-      h('div', { class: 'set-row' }, h('span', null, '外观'), themeSeg()),
       h('div', { class: 'set-row' }, h('span', null, '朗读速度'), speedSegFull().lastChild),
       h('div', { class: 'set-row' }, h('span', null, '数据版本'), h('span', { class: 'muted' }, `${DATA.built} · ${VER}`)),
       h('div', { class: 'set-row' }, h('span', null, '浏览器内核'), h('span', { class: 'muted' }, ((navigator.userAgent.match(/(Chrome|Version)\/(\d+)/) || [])[0] || '未知').replace('Version', 'Safari')))),

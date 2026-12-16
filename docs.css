@@ -21,8 +21,6 @@
 .dv-text .dv-tw{overflow-x:auto;margin:8px 0 12px;-webkit-overflow-scrolling:touch}
 .dv-text table{border-collapse:collapse;min-width:100%;font-size:15px;line-height:1.55}
 .dv-text td,.dv-text th{border:1px solid var(--ring);padding:6px 8px;vertical-align:top}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dv-text [style*="color:#"]{filter:brightness(1.6)}}
-:root[data-theme="dark"] .dv-text [style*="color:#"]{filter:brightness(1.6)}
 /* 计划正文里的资料链接、今天页任务下的资料按钮 */
 .doc a[href^="#/doc/"]{background:var(--accent-soft);color:var(--fg);text-decoration:none;border-radius:6px;padding:1px 6px;font-weight:500}
 .task-main{flex:1;min-width:0}
@@ -62,8 +60,6 @@
 /* 文字版里的原图页、可能错位提示 */
 .dv-flag{font-style:normal;font-size:12px;font-weight:600;margin-left:8px;padding:2px 8px;border-radius:10px;background:var(--surface2);color:var(--fg2)}
 .dv-flag.warn{background:#fff1d6;color:#8a5a00}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dv-flag.warn{background:#3a2a0a;color:#ffcf70}}
-:root[data-theme="dark"] .dv-flag.warn{background:#3a2a0a;color:#ffcf70}
 .dv-page.dv-inline{margin:4px 0 8px;box-shadow:none;border:1px solid var(--line)}
 .dv-page{height:0}
 .dv-err{position:absolute;left:12px;right:12px;bottom:40%;text-align:center;color:var(--fg2);font-size:15px;border:0;background:rgba(255,255,255,.9);border-radius:12px;padding:10px;font:inherit;cursor:pointer}
