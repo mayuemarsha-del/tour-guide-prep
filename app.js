@@ -1,6 +1,6 @@
 /* 北京英文导游备考：每日任务、练习、错题、计划。纯静态，数据来自 data.json 和 p/<编号>.json，同步走 Supabase RPC。 */
 'use strict';
-const VER = '9c7f29d450';
+const VER = '8ead322611';
 const SB_URL = 'https://qyhvniifdojjmnasxfsc.supabase.co';
 const SB_KEY = 'sb_publishable_0WUaDrPtL8upu9JTxLmEDg_J52NNtSD';
 const SUBJECTS = ['政策与法律法规', '导游业务', '全国导游基础知识', '地方导游基础知识', '面试'];
@@ -205,10 +205,8 @@ function flush() {
   })().then(again => { flushing = null; if (again) return flush(); }, () => { flushing = null; });
   return flushing;
 }
-async function pull() {
-  if (!canSync()) return;
-  await flush();
-  if (!S.code) return;
+/** 旧的整表同步：云端还没有 exam_sync 函数时用 */
+async function pullFull() {
   let changed = false;
   try {
     const rows = await rpc('exam_get_checkins', { p_from: '2026-12-01', p_to: '2027-12-31' });
@@ -217,22 +215,9 @@ async function pull() {
     for (const op of S.queue) if (op.fn === 'exam_set_checkin') (map[op.args.p_day] = map[op.args.p_day] || {})[op.args.p_item] = op.args.p_done;
     S.checkins = map; changed = true; S.offline = false;
   } catch (e) {
-    if (e.kind === 'badcode') { logout(true); return; }
+    if (e.kind === 'badcode') { logout(true); return false; }
     S.offline = true;
   }
-  try {
-    const rows = await rpc('exam_get_mistakes', {});
-    const pending = new Set(S.queue.filter(o => o.fn === 'exam_upsert_mistake').map(o => o.args.p_id));
-    const deleting = new Set(S.queue.filter(o => o.fn === 'exam_delete_mistake').map(o => o.args.p_id));
-    const next = {};
-    for (const r of rows || []) {
-      if (deleting.has(r.id)) continue;
-      const loc = S.mistakes[r.id];
-      next[r.id] = loc && pending.has(r.id) && loc.updated_at > r.updated_at ? loc : r;
-    }
-    for (const id of pending) if (S.mistakes[id] && !next[id]) next[id] = S.mistakes[id];
-    S.mistakes = next; changed = true; delete S.missingFns.exam_get_mistakes;
-  } catch (e) { if (e.kind === 'missing') S.missingFns.exam_get_mistakes = true; else if (e.kind === 'network') S.offline = true; }
   try {
     const rows = await rpc('exam_get_card_status', {});
     const map = {};
@@ -249,6 +234,47 @@ async function pull() {
     S.srs = map; changed = true; delete S.missingFns.exam_get_srs;
     srsMigrate();
   } catch (e) { if (e.kind === 'missing') S.missingFns.exam_get_srs = true; else if (e.kind === 'network') S.offline = true; }
+  return changed;
+}
+async function pull() {
+  if (!canSync()) return;
+  await flush();
+  let changed = false;
+  // 只取上次同步之后变了的打卡、卡片状态、复习进度；第一次（或换了账号）取全部
+  try {
+    const since = store.get('syncAt', null);
+    const r = await rpc('exam_sync', { p_since: since });
+    if (!since) { S.checkins = {}; S.cards = {}; S.srs = {}; }
+    for (const x of r.checkins) (S.checkins[x.d] = S.checkins[x.d] || {})[x.i] = !!x.v;
+    for (const x of r.cards) S.cards[x.c] = x.v;
+    for (const x of r.srs) { const o = S.srs[x.c]; S.srs[x.c] = { s: x.s, d: x.d, l: x.l }; if (o && o.s0 != null && o.l === x.l) S.srs[x.c].s0 = o.s0; }
+    for (const op of S.queue) { // 还没传上去的改动以本机为准
+      if (op.fn === 'exam_set_checkin') (S.checkins[op.args.p_day] = S.checkins[op.args.p_day] || {})[op.args.p_item] = op.args.p_done;
+      else if (op.fn === 'exam_set_card_status') S.cards[op.args.p_card_id] = op.args.p_status;
+      else if (op.fn === 'exam_set_srs') S.srs[op.args.p_card_id] = { s: op.args.p_step, d: op.args.p_due, l: op.args.p_last };
+    }
+    store.set('syncAt', new Date(new Date(r.now).getTime() - 10000).toISOString()); // 往前留 10 秒，避免漏掉同一时刻写入的记录
+    if (!since || r.checkins.length || r.cards.length || r.srs.length) changed = true;
+    S.offline = false; delete S.missingFns.exam_sync;
+    srsMigrate();
+  } catch (e) {
+    if (e.kind === 'badcode') { logout(true); return; }
+    if (e.kind === 'missing') { S.missingFns.exam_sync = true; const c = await pullFull(); if (c === false) return; changed = changed || c; }
+    else S.offline = true;
+  }
+  try {
+    const rows = await rpc('exam_get_mistakes', {});
+    const pending = new Set(S.queue.filter(o => o.fn === 'exam_upsert_mistake').map(o => o.args.p_id));
+    const deleting = new Set(S.queue.filter(o => o.fn === 'exam_delete_mistake').map(o => o.args.p_id));
+    const next = {};
+    for (const r of rows || []) {
+      if (deleting.has(r.id)) continue;
+      const loc = S.mistakes[r.id];
+      next[r.id] = loc && pending.has(r.id) && loc.updated_at > r.updated_at ? loc : r;
+    }
+    for (const id of pending) if (S.mistakes[id] && !next[id]) next[id] = S.mistakes[id];
+    S.mistakes = next; changed = true; delete S.missingFns.exam_get_mistakes;
+  } catch (e) { if (e.kind === 'missing') S.missingFns.exam_get_mistakes = true; else if (e.kind === 'network') S.offline = true; }
   if (!S.offline) { S.lastSync = new Date().toISOString(); store.set('lastSync', S.lastSync); }
   saveState(); updatePill();
   const busy = document.querySelector('.pulse') || (document.activeElement && document.activeElement.matches('input,textarea')) || misView !== 'list' || !$('#sheetWrap').hidden;
@@ -264,7 +290,7 @@ function updatePill() {
 function logout(bad) {
   if (!bad && S.tok) rpc('exam_logout', {}).catch(() => { });
   S.code = null; S.tok = null; S.admin = false;
-  ['code', 'tok', 'admin', 'docKey', 'bankKey'].forEach(k => store.set(k, null));
+  ['code', 'tok', 'admin', 'docKey', 'bankKey', 'syncAt'].forEach(k => store.set(k, null));
   closeSheet();
   if (bad) toast('登录已失效，请重新登录');
   route();
@@ -1178,7 +1204,7 @@ function renderGate() {
           try { await rpc('exam_set_key_wrap', { p_key_wrap: await wrapSecret(pass, r.username, pass) }, r.token); } catch (x) { }
         }
         if (S.user && S.user !== r.username) { // 这台设备换了人：上一个人的打卡、错题不留给下一个人
-          S.checkins = {}; S.mistakes = {}; S.cards = {}; S.srs = {}; S.queue = []; S.flags = {};
+          S.checkins = {}; S.mistakes = {}; S.cards = {}; S.srs = {}; S.queue = []; S.flags = {}; store.set('syncAt', null);
         }
         const fresh = !S.user; // 这台设备第一次登录：本机已有的记录补传上去
         S.tok = r.token; S.user = r.username; S.admin = !!r.admin; S.code = secret;
