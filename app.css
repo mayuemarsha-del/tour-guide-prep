@@ -15,7 +15,7 @@
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
   --en:"New York","Iowan Old Style",Georgia,"Times New Roman",serif;
   --tabh:58px;
-  color-scheme:light;
+  color-scheme:only light;
 }
 
 *{box-sizing:border-box}
