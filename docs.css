@@ -67,3 +67,10 @@
 .dv-page.dv-inline{margin:4px 0 8px;box-shadow:none;border:1px solid var(--line)}
 .dv-page{height:0}
 .dv-err{position:absolute;left:12px;right:12px;bottom:40%;text-align:center;color:var(--fg2);font-size:15px;border:0;background:rgba(255,255,255,.9);border-radius:12px;padding:10px;font:inherit;cursor:pointer}
+/* 逐页整理的文字版：重点加粗、掌握程度标签、列名、图片说明、存疑标记 */
+.dv-text.ocr b{font-weight:700;color:var(--fg);background:linear-gradient(transparent 62%,var(--accent-soft) 62%)}
+.dv-text.ocr .lv{display:inline-block;vertical-align:2px;margin-left:6px;padding:0 8px;border-radius:10px;background:var(--c-peach);color:var(--c-peach-ink);font-size:12px;font-weight:700}
+.dv-text.ocr h3.ch{font-size:20px;margin-top:18px}
+.dv-text.ocr .k{display:inline-block;min-width:3em;margin-right:6px;color:var(--muted);font-size:14px}
+.dv-text.ocr .fig{color:var(--muted);font-size:14px}
+.dv-text.ocr .unc{color:var(--miss);font-size:12px;margin-left:1px}
