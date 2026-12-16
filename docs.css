@@ -74,3 +74,6 @@
 .dv-text.ocr .k{display:inline-block;min-width:3em;margin-right:6px;color:var(--muted);font-size:14px}
 .dv-text.ocr .fig{color:var(--muted);font-size:14px}
 .dv-text.ocr .unc{color:var(--miss);font-size:12px;margin-left:1px}
+/* 原书勘误：页底注明原书错在哪、正确写法 */
+.dv-text.ocr p.errata{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--miss-soft);color:var(--fg2);font-size:14px;line-height:1.55}
+.dv-text.ocr p.errata b{background:none;color:var(--miss);margin-right:8px;font-size:13px}
